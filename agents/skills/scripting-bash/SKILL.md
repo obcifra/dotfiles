@@ -1,5 +1,5 @@
 ---
-name: bash-script
+name: scripting-bash
 description: Write robust Bash scripts matching GNU/Linux CLI conventions.
 ---
 
@@ -17,7 +17,7 @@ Write robust Bash scripts matching GNU/Linux CLI conventions.
 ## Best Practices
 - Provide an intuitive CLI consistent with other GNU/Linux tools
 - Promote brevity and clarity with fewer, more conscise lines
-- Use `#!/usr bin env bash` and `set -euo pipefail`
+- Use `#!/usr/bin/env bash` and `set -euo pipefail`
 - Document usage in a `usage()` function block
 - Always check for required external commands (`command -v`)
 - Provide explicit error messages with status code checking
