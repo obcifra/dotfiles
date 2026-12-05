@@ -110,6 +110,7 @@ uninstall() {
 
   # Agents
   symremove "agents" "${prefix}" # .agents
+  symremove "agents/agents" "${prefix}/.pi/agent" "agents" # .pi/agent/agents
 
 }
 
@@ -182,6 +183,8 @@ install() {
 
   # Agents
   dotinstall "agents" "${prefix}" # .agents
+  mkdir -p "${prefix}/.pi/agent"
+  syminstall "agents/agents" "${prefix}/.pi/agent" "agents" # .pi/agent/agents
 }
 
 # Parse options
