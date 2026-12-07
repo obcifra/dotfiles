@@ -252,6 +252,10 @@ Plug 'itchyny/lightline.vim'
 " Special File Types
 Plug 'godlygeek/tabular'
 Plug 'plasticboy/vim-markdown'
+if has('nvim-0.8')
+  Plug 'selimacerbas/kitehost.nvim'
+  Plug 'selimacerbas/mdkite.nvim'
+endif
 Plug 'gyim/vim-boxdraw'
 Plug 'rust-lang/rust.vim'
 Plug 'kaarmu/typst.vim'
@@ -270,6 +274,19 @@ require("CopilotChat").setup {
   debug = false,
   show_help = true,
 }
+EOF
+endif
+" }}}
+
+" ---- mdkite.nvim plugin {{{
+" Preview Markdown (including Mermaid fences) in a browser with :MdKite.
+if NvimPluginAvailable('mdkite.nvim')
+lua << EOF
+require("mdkite").setup({
+  instance_mode = "takeover",
+  open_browser = true,
+  default_theme = "dark",
+})
 EOF
 endif
 " }}}
