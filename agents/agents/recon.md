@@ -1,7 +1,6 @@
 ---
-name: recon-claude
+name: recon
 description: Fast, read-only code reconnaissance agent.
-model: haiku
 tools: read, grep, find
 prompt_mode: replace
 skills:
