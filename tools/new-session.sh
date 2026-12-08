@@ -31,6 +31,14 @@ require_command() {
     command -v "$1" >/dev/null 2>&1 || die "required command not found: $1"
 }
 
+vim_command() {
+    if command -v nvim >/dev/null 2>&1; then
+        printf '%s\n' nvim
+    else
+        printf '%s\n' vim
+    fi
+}
+
 window_name_for_directory() {
     local target_directory=$1
     local parent_directory
@@ -91,7 +99,7 @@ configure_window() {
 
 main() {
     local parsed_options target_input target_directory window_name session_name window_target
-    local editor_value selected_mode="" workspace_mode=ade
+    local selected_mode="" workspace_mode=ade
     local -a editor_command
     local inside_tmux=false
 
@@ -142,9 +150,7 @@ main() {
     target_directory=$(cd "${target_input}" && pwd -P)
     window_name=$(window_name_for_directory "${target_directory}")
 
-    editor_value=${EDITOR:-vim}
-    read -r -a editor_command <<< "${editor_value}"
-    ((${#editor_command[@]} > 0)) || die "EDITOR must name an editor command"
+    editor_command=("$(vim_command)")
     require_command "${editor_command[0]}"
 
     if [[ -n ${TMUX:-} ]]; then

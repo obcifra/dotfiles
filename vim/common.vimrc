@@ -258,6 +258,14 @@ require("mdkite").setup({
   instance_mode = "takeover",
   open_browser = true,
   default_theme = "dark",
+  hooks = {
+    on_start = function()
+      vim.notify("mdkite service started", vim.log.levels.INFO)
+    end,
+    on_stop = function()
+      vim.notify("mdkite service stopped", vim.log.levels.INFO)
+    end,
+  },
 })
 EOF
 endif
