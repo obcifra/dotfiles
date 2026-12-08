@@ -228,23 +228,6 @@ Plug 'preservim/tagbar'
 Plug 'preservim/vim-pencil'
 Plug 'preservim/vim-wordy'
 
-" GitHub Copilot for Vim and Neovim and Conquerer of Completion (CoC)
-" Requires Neovim or vim 9.x
-if has('nvim-0.8') || has('patch-9.0.0')
-  if executable('node')
-    Plug 'github/copilot.vim'
-    Plug 'neoclide/coc.nvim', {'branch': 'release'}
-  endif
-endif
-
-" GitHub Copilot Chat for Neovim
-if has('nvim-0.8')
-  if executable('node')
-    Plug 'nvim-lua/plenary.nvim'
-    Plug 'CopilotC-Nvim/CopilotChat.nvim'
-  endif
-endif
-
 " Look and Feel
 Plug 'flazz/vim-colorschemes'
 Plug 'itchyny/lightline.vim'
@@ -265,17 +248,6 @@ Plug 'airblade/vim-gitgutter'
 Plug 'tpope/vim-fugitive'
 
 call plug#end()
-" }}}
-
-" ---- GitHub Copilot Chat plugin {{{
-if NvimPluginAvailable('CopilotChat.nvim')
-lua << EOF
-require("CopilotChat").setup {
-  debug = false,
-  show_help = true,
-}
-EOF
-endif
 " }}}
 
 " ---- mdkite.nvim plugin {{{
