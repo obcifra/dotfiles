@@ -30,20 +30,6 @@ if [ -x "/usr/bin/dircolors" ]; then
   test -r "${HOME}/.dircolors" && eval "$(dircolors -b "${HOME}/.dircolors")"
   alias ls='ls --color=auto'
   alias grep='grep --color=auto'
-  alias fgrep='fgrep --color=auto'
-  alias egrep='egrep --color=auto'
-fi
-# }}}
-
-# Aliases {{{
-alias new-session="${HOME}/dotfiles/tools/new-session.sh"
-alias devcontainer="${HOME}/dotfiles/tools/devcontainer.sh"
-alias play="${HOME}/dotfiles/playbook/play"
-# }}}
-
-# Environment {{{
-if [ -d "${HOME}/workspace" ]; then
-  export WORKSPACE="${HOME}/workspace"
 fi
 # }}}
 
@@ -52,14 +38,10 @@ if [ -f "${HOME}/.bashrc_local" ]; then
   source "${HOME}/.bashrc_local"
 fi
 
+# Side-loaded tools (see playbook/, run via tools/play.sh) take precedence over system packages.
 if [[ ":${PATH}:" != *":${HOME}/.local/bin:"* ]]; then
-  PATH="${PATH}:${HOME}/.local/bin"
+  PATH="${HOME}/.local/bin:${PATH}"
   export PATH
-fi
-
-if [[ ":${LD_LIBRARY_PATH}:" != *":${HOME}/.local/lib:"* ]]; then
-  LD_LIBRARY_PATH="${LD_LIBRARY_PATH}:${HOME}/.local/lib"
-  export LD_LIBRARY_PATH
 fi
 # }}}
 
@@ -74,18 +56,6 @@ if ! pgrep -u "$USER" -x ssh-agent > /dev/null; then
 
     # (Filters out public keys, configs, and known_hosts)
     find "$HOME/.ssh" -maxdepth 1 -type f ! -name "*.pub" ! -name "config" ! -name "known_hosts" ! -name "authorized_keys" -exec ssh-add {} + 2>/dev/null
-fi
-# }}}
-
-# Git {{{
-if [ -n "$WORKSPACE" ]; then
-  echo -e "[includeIf \"gitdir:${WORKSPACE}/\"]\n  path = ${WORKSPACE}/.gitconfig" > ~/.gitconfig-local
-fi
-# }}}
-
-# Solana {{{
-if [[ -d "$HOME/.local/share/solana/install" ]]; then
-  export PATH="$HOME/.local/share/solana/install/active_release/bin:$PATH"
 fi
 # }}}
 
@@ -105,15 +75,6 @@ if [[ -d "$HOME/.nvm" ]]; then
 fi
 # }}}
 
-# Kerberos {{{
-if [[ -d "$HOME/.local/krb5" ]]; then
-  KRB5_ROOT="$HOME/.local/krb5"
-  export PATH="$KRB5_ROOT/bin:$PATH"
-  #export LD_LIBRARY_PATH="${KRB5_ROOT}/lib:${LD_LIBRARY_PATH}"
-  export KRB5_CONFIG="$KRB5_ROOT/krb5.conf"
-fi
-# }}}
-
 # texlive {{{
 if [[ -d "$HOME/.local/texlive" ]]; then
   export TEXLIVE_ROOT="$HOME/.local/texlive/2023/bin/x86_64-linux/"
@@ -124,24 +85,4 @@ fi
 # GPG Tools {{{
 # Necessary for TTY-based PIN entry
 export GPG_TTY=$(tty)
-
-gpg-encrypt () {
-  default=0x12813A70E33FDA8A
-  output=$(pwd)/"${1}".$(date +%s).enc
-  gpg --encrypt --armor --output ${output} --recipient ${default} "${1}" \
-    && echo "${1} => ${output}"
-}
-
-gpg-decrypt () {
-  output=$(echo "${1}" | rev | cut -c16- | rev)
-  gpg --decrypt --output ${output} "${1}" \
-    && echo "${1} => ${output}"
-}
-
-gpg-sign () {
-  output=$(pwd)/"${1}".$(date +%s).sig
-  gpg --detach-sig --armor --output ${output} "${1}" \
-    && echo "${1} => ${output}"
-}
 # }}}
-

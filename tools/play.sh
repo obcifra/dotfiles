@@ -3,8 +3,10 @@
 # Works under bash 3.2 (macOS default) and zsh; does not depend on GNU getopt.
 
 # Captured at top level: inside a function, $0 is the function name in zsh.
-SCRIPT_NAME="$0"
-SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
+SCRIPT_NAME="${0##*/}"
+# Resolve symlinks (e.g. ~/.local/bin/play) to find the sibling playbook/
+# directory, which holds ansible.cfg, .ansible-lint and the playbooks.
+PLAYBOOK_DIR="$(cd -- "$(dirname -- "$(realpath -- "$0")")/../playbook" && pwd)"
 
 usage() {
     cat <<EOF
@@ -14,7 +16,9 @@ Usage: ${SCRIPT_NAME} [-c|--check] [-t|--tmp] [-e|--extra-vars VAR=VAL] <playboo
        ${SCRIPT_NAME} -h|--help
 
 Runs the given Ansible playbook using uvx ansible-playbook. uvx is taken from
-~/.local/bootstrap if present, otherwise from PATH.
+~/.local/bootstrap if present, otherwise from PATH. A playbook file that does
+not exist relative to the current directory is looked up in:
+  ${PLAYBOOK_DIR}
 
   -b, --bootstrap   Download a pinned, checksum-verified uv/uvx into
                     ~/.local/bootstrap. playbook-getpython.yml installs uv
@@ -64,7 +68,8 @@ bootstrap_uv() {
     mkdir -p -- "${tmp}/extract"
     tar -xzf "${tmp}/${asset}" -C "${tmp}/extract" --strip-components=1
 
-    mkdir -p -m 0700 -- "$BOOTSTRAP_DIR"
+    mkdir -p -- "$BOOTSTRAP_DIR"
+    chmod 0700 -- "$BOOTSTRAP_DIR"
     install -m 0755 -- "${tmp}/extract/uv" "${tmp}/extract/uvx" "$BOOTSTRAP_DIR/"
     echo "Bootstrapped uv ${BOOTSTRAP_UV_VERSION} into ${BOOTSTRAP_DIR}"
 }
@@ -179,7 +184,7 @@ find_uvx
 
 if [ "$LINT_MODE" -eq 1 ]; then
     if [ "$PLAYBOOK_FILE" = "all" ]; then
-        cd -- "$SCRIPT_DIR"
+        cd -- "$PLAYBOOK_DIR"
         # Glob with nullglob semantics, which differ between shells.
         if [ -n "${ZSH_VERSION:-}" ]; then
             setopt nullglob
@@ -195,15 +200,20 @@ if [ "$LINT_MODE" -eq 1 ]; then
     fi
 fi
 
+# Fall back to playbook/ so `play playbook-getgo.yml` works from anywhere.
+if [ ! -f "$PLAYBOOK_FILE" ] && [ -f "${PLAYBOOK_DIR}/${PLAYBOOK_FILE}" ]; then
+    PLAYBOOK_FILE="${PLAYBOOK_DIR}/${PLAYBOOK_FILE}"
+fi
+
 if [ ! -f "$PLAYBOOK_FILE" ]; then
-    echo "Error: File '$PLAYBOOK_FILE' does not exist." >&2
+    echo "Error: File '$PLAYBOOK_FILE' not found here or in ${PLAYBOOK_DIR}." >&2
     exit 2
 fi
 
-# Resolve the file, then run from this directory so ansible.cfg and
+# Resolve the file, then run from playbook/ so ansible.cfg and
 # .ansible-lint apply regardless of the caller's working directory.
 PLAYBOOK_FILE="$(realpath -- "$PLAYBOOK_FILE")"
-cd -- "$SCRIPT_DIR"
+cd -- "$PLAYBOOK_DIR"
 
 if [ "$LINT_MODE" -eq 1 ]; then
     exec "$UVX" ansible-lint "$PLAYBOOK_FILE"

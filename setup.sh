@@ -76,9 +76,25 @@ dotremove () {
   symremove "${_source}" "${_prefix}" "${_target}"
 }
 
+# Commands linked into <prefix>/.local/bin as "source:name" pairs.
+BIN_LINKS=(
+  "tools/play.sh:play"
+  "tools/new-session.sh:new-session"
+  "tools/devcontainer.sh:devcontainer"
+  "tools/gpg-encrypt.sh:gpg-encrypt"
+  "tools/gpg-decrypt.sh:gpg-decrypt"
+  "tools/gpg-sign.sh:gpg-sign"
+)
+
 uninstall() {
   local prefix=$1
+  local link
   print_status "Uninstalling from $prefix..."
+
+  # Commands
+  for link in "${BIN_LINKS[@]}"; do
+    symremove "${link%%:*}" "${prefix}/.local/bin" "${link#*:}"
+  done
 
   # Bash
   dotremove "bash/common.bash_profile" "${prefix}" # .bash_profile
@@ -116,7 +132,14 @@ uninstall() {
 
 install() {
   local prefix=$1
+  local link
   print_status "Installing to $prefix..."
+
+  # Commands
+  mkdir -p "${prefix}/.local/bin"
+  for link in "${BIN_LINKS[@]}"; do
+    syminstall "${link%%:*}" "${prefix}/.local/bin" "${link#*:}"
+  done
 
   # Bash
   dotinstall "bash/common.bash_profile" "${prefix}" # .bash_profile

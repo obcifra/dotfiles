@@ -45,6 +45,13 @@ test_install () {
     && [ -s "${PREFIX}/.bashrc.old" ];
   } || throw_error
 
+  # Commands
+  {
+    [ "${ROOT}/tools/play.sh" -ef "${PREFIX}/.local/bin/play" ] \
+    && [ "${ROOT}/tools/new-session.sh" -ef "${PREFIX}/.local/bin/new-session" ] \
+    && [ "${ROOT}/tools/gpg-encrypt.sh" -ef "${PREFIX}/.local/bin/gpg-encrypt" ];
+  } || throw_error
+
   # Git
   if command -v git >/dev/null 2>&1; then
     {
@@ -101,7 +108,9 @@ test_uninstall () {
     && [ ! -L "${PREFIX}/.vim" ] \
     && [ ! -L "${PREFIX}/.zshrc" ] \
     && [ ! -L "${PREFIX}/.muttrc" ] \
-    && [ ! -L "${PREFIX}/.gnupg/gpg.conf" ];
+    && [ ! -L "${PREFIX}/.gnupg/gpg.conf" ] \
+    && [ ! -L "${PREFIX}/.local/bin/play" ] \
+    && [ ! -L "${PREFIX}/.local/bin/gpg-sign" ];
   } || throw_error
 
   echo "test: Verifying backups ..."

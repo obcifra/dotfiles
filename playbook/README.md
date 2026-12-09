@@ -1,9 +1,10 @@
 # Executing 
 
-To execute a playbook:
+To execute a playbook (`play` is `tools/play.sh`, linked into `~/.local/bin`
+by `setup.sh`; names are resolved against this directory if not found locally):
 
 ```bash
-./play <playbook-file.yml>
+play <playbook-file.yml>
 ```
 
 ## Drafts

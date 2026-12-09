@@ -29,5 +29,5 @@
   colorMoved = zebra
 [merge]
   tool = vimdiff
-[include]
-  path = ~/.gitconfig-local
+[includeIf "gitdir:~/workspace/"]
+  path = ~/workspace/.gitconfig

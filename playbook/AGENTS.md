@@ -8,9 +8,9 @@ edited playbooks.
 
 - One playbook per tool: `playbook-get<tool>.yml` (single tool/installer) or
   `playbook-provision-<group>.yml` (groups). Shared logic goes in `tasks/`.
-- Run via `./play [-c] <file>`; never call `ansible-playbook` directly.
+- Run via `play [-c] <file>`; never call `ansible-playbook` directly.
   `-c` is a dry run (`--check`) and must succeed on every playbook.
-- Lint with `./play -l <file>` or `./play -l all` before finishing. It must pass
+- Lint with `play -l <file>` or `play -l all` before finishing. It must pass
   (profile `production`, see `.ansible-lint`).
 - `archive/` holds retired playbooks; do not edit or copy from them.
 
@@ -76,6 +76,6 @@ ships a release tarball or single binary. See `playbook-getneovim.yml`.
 
 1. Copy `playbook-getneovim.yml` (archive) or the closest existing playbook.
 2. Fill in pinned version, URL and sha256 (compute with `sha256sum`).
-3. `./play -l <file>`, `./play -c <file>`, `./play <file>`, then run again and
+3. `play -l <file>`, `play -c <file>`, `play <file>`, then run again and
    confirm `changed=0`.
 4. Add any non-automatable steps to the Drafts list in `README.md`.
