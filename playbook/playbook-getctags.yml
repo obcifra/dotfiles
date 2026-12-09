@@ -1,31 +1,30 @@
 ---
-- name: Configure ctags
+- name: Fetch and install Universal Ctags
   hosts: localhost
   become: false
   vars:
-    uri: "https://github.com/universal-ctags/ctags-nightly-build/releases/download"
-    build: "2024.11.08%2Bb6d1cacac14c96155e9058512e97198e33056ed9"
-    package: "uctags-2024.11.08-linux-x86_64.tar.xz"
-    sha256: "4f292bcdf4a143ea8ade9f9580f8e36c4d536fcedfdd88626ce65e9a6dca57f8"
+    package_id: "ctags"
+    package_version: "2024.11.08"
+    package_type: "archive"
+    package_link: "https://github.com/universal-ctags/ctags-nightly-build/releases/download/{{ ctags_build }}/{{ package_name }}"
+    package_strip: 1
+    package_bins:
+      - src: "bin/ctags"
+        lnk: "ctags"
+      - src: "bin/readtags"
+        lnk: "readtags"
+      - src: "bin/optscript"
+        lnk: "optscript"
+    ctags_build: "{{ package_version }}%2Bb6d1cacac14c96155e9058512e97198e33056ed9"
   tasks:
-    - name: Create temporary directory
-      ansible.builtin.tempfile:
-        state: directory
-        suffix: ansible
-      register: tmpdir
-      check_mode: false
+    - name: Set Linux x86_64 package variables
+      ansible.builtin.set_fact:
+        package_name: "uctags-{{ package_version }}-linux-x86_64.tar.xz"
+        package_hash: "4f292bcdf4a143ea8ade9f9580f8e36c4d536fcedfdd88626ce65e9a6dca57f8"
+      when: ansible_facts['system'] == "Linux" and ansible_facts['architecture'] == "x86_64"
 
-    - name: Download ctags package
-      ansible.builtin.get_url:
-        url: "{{ uri }}/{{ build }}/{{ package }}"
-        dest: "{{ tmpdir.path }}"
-        mode: "0700"
-        checksum: "sha256:{{ sha256 }}"
+    - name: Fetch Package
+      ansible.builtin.include_tasks: tasks/fetch_package.yml
 
-    - name: Unarchive ctags package to  ~/.local
-      ansible.builtin.unarchive:
-        src: "{{ tmpdir.path }}/{{ package }}"
-        dest: "{{ ansible_facts['env']['HOME'] }}/.local/"
-        extra_opts: ["--strip-components=1"]
-        remote_src: true
-        creates: "{{ ansible_facts['env']['HOME'] }}/.local/bin/ctags"
+    - name: Install Package
+      ansible.builtin.include_tasks: tasks/install_package.yml

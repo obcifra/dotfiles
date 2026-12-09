@@ -1,25 +1,21 @@
 ---
+- name: Install Node.js
+  ansible.builtin.import_playbook: playbook-getnodejs.yml
+
 - name: Install Pi coding agent
   hosts: localhost
   become: false
   vars:
-    pi_install_url: "https://pi.dev/install.sh"
-    pi_bin: "{{ ansible_facts['env']['HOME'] }}/.pi/agent/bin/pi"
+    pi_package: "@earendil-works/pi-coding-agent@1.8.0"
+    pi_path: "{{ ansible_facts['env']['HOME'] }}/.local/bin:{{ ansible_facts['env']['PATH'] }}"
   tasks:
-    - name: Install pi via the official installer
-      ansible.builtin.shell: |
-        set -o pipefail
-        curl -fsSL {{ pi_install_url }} | sh
+    - name: Install Pi coding agent
+      ansible.builtin.shell: >
+        npm ls --global {{ pi_package }} > /dev/null
+        || { npm install --global --ignore-scripts --no-fund --no-audit {{ pi_package }} && echo installed; }
       args:
         executable: /bin/bash
-        creates: "{{ pi_bin }}"
-
-    - name: Verify pi is installed
-      ansible.builtin.command: "{{ pi_bin }} --version"
-      register: pi_version
-      changed_when: false
-      check_mode: false
-
-    - name: Show pi version
-      ansible.builtin.debug:
-        msg: "{{ pi_version.stdout }}"
+      environment:
+        PATH: "{{ pi_path }}"
+      register: pi_install
+      changed_when: "'installed' in pi_install.stdout"

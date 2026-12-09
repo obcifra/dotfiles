@@ -9,7 +9,14 @@ edited playbooks.
 - One playbook per tool: `playbook-get<tool>.yml` (single tool/installer) or
   `playbook-provision-<group>.yml` (groups). Shared logic goes in `tasks/`.
 - Run via `play [-c] <file>`; never call `ansible-playbook` directly.
+  `play` is `../tools/play.sh`, linked into `~/.local/bin` by `setup.sh`
+  (if it is not on `PATH`, call `tools/play.sh` from the repo root). It runs
+  from this directory so `ansible.cfg` and `.ansible-lint` always apply, and
+  resolves bare playbook names against this directory.
   `-c` is a dry run (`--check`) and must succeed on every playbook.
+- Other `play` flags: `-e VAR=VAL` (extra vars, repeatable), `-t` (use
+  `~/.local/tmp` as `TMPDIR`), `-b` (bootstrap a pinned uv/uvx into
+  `~/.local/bootstrap` when uvx is missing). See `play -h`.
 - Lint with `play -l <file>` or `play -l all` before finishing. It must pass
   (profile `production`, see `.ansible-lint`).
 - `archive/` holds retired playbooks; do not edit or copy from them.
@@ -32,6 +39,25 @@ ships a release tarball or single binary. See `playbook-getneovim.yml`.
 - Prefer a pinned release archive over a version manager (nvm, pyenv) when
   only one version is needed. See `playbook-getnodejs.yml`.
 - Extend the shared tasks rather than copying their logic into a playbook.
+
+## npm-distributed tools
+
+For CLIs published only (or preferably) on npm, install a pinned package with
+the global npm from `playbook-getnodejs.yml` (prefix `~/.local`, so bins land
+in `~/.local/bin`). See `playbook-getclaude.yml` and `playbook-getpi.yml`.
+
+- Pin `<tool>_package: "<name>@<version>"`; gate the install on
+  `npm ls --global <pkg>` so the second run is `changed=0` and version bumps
+  upgrade.
+- Start with `ansible.builtin.import_playbook: playbook-getnodejs.yml` (named
+  "Install Node.js") so the playbook works on a fresh machine; it is
+  `changed=0` when Node.js is already installed.
+- Set `environment: PATH` on the npm task to prepend `~/.local/bin`
+  (`<tool>_path` var), since npm's `#!/usr/bin/env node` needs `node` on PATH
+  and a fresh shell may not have it yet.
+- Pass `--ignore-scripts` when upstream documents that it is safe.
+- npm refuses to overwrite an existing `~/.local/bin/<tool>` (`EEXIST`),
+  e.g. a link left by a vendor installer; remove it rather than using `--force`.
 
 ## Required conventions
 

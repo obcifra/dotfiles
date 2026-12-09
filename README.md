@@ -10,18 +10,34 @@ git clone https://github.com/obcifra/dotfiles.git
 dotfiles/setup.sh $HOME
 ```
 
+`setup.sh` links helper commands, including `play`, into `~/.local/bin`.
+
 ## 2. Install Essential Tools
+Playbooks are run with `play` (`tools/play.sh`), which runs Ansible through
+`uvx`; never call `ansible-playbook` directly. Playbook names are resolved
+against `playbook/`, so `play` works from any directory.
+
 ```bash
-python -m ensurepip --upgrade
-python -m pip install --user -r playbook/requirements.txt
+# Only if uvx is not installed yet: fetch a pinned, checksummed uv/uvx
+# into ~/.local/bootstrap (Linux x86_64 only)
+play --bootstrap
+
+# Install uv and Python permanently (removes the bootstrap copy)
+play playbook-getpython.yml
 ```
 
 ## 3. Install Optional Tools
 ```bash
-ansible-playbook playbook-getctags.yml
-ansible-playbook playbook-getnodejs.yml
-ansible-playbook playbook-getneovim.yml
+play playbook-getctags.yml
+play playbook-getneovim.yml
+play playbook-getnodejs.yml
+
+# npm-based tools also install Node.js if it is missing
+play playbook-getpi.yml
 ```
+
+Use `play -c <file>` for a dry run and `play -h` for all options. See
+`playbook/` for the full list of playbooks.
 
 # How-To
 

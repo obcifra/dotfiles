@@ -1,10 +1,13 @@
 ---
-# Requires playbook-getnodejs.yml (npm, and the ~/.local global prefix).
+- name: Install Node.js
+  ansible.builtin.import_playbook: playbook-getnodejs.yml
+
 - name: Install Claude Code
   hosts: localhost
   become: false
   vars:
     claude_package: "@anthropic-ai/claude-code@2.1.337"
+    claude_path: "{{ ansible_facts['env']['HOME'] }}/.local/bin:{{ ansible_facts['env']['PATH'] }}"
   tasks:
     - name: Install Claude Code
       ansible.builtin.shell: >
@@ -12,5 +15,7 @@
         || { npm install --global --no-fund --no-audit {{ claude_package }} && echo installed; }
       args:
         executable: /bin/bash
+      environment:
+        PATH: "{{ claude_path }}"
       register: claude_install
       changed_when: "'installed' in claude_install.stdout"
