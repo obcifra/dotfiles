@@ -1,32 +1,47 @@
 ---
+# Hashes are from https://nodejs.org/dist/v<version>/SHASUMS256.txt.asc
+# (verify its signature against https://github.com/nodejs/release-keys).
 - name: Fetch and install Node.js
   hosts: localhost
   become: false
   vars:
-    package_id: "nvm"
-    package_version: "0.40.8"
-    package_type: "binary"
-    package_name: "install.sh"
-    package_link: "https://raw.githubusercontent.com/nvm-sh/nvm/v{{ package_version }}/{{ package_name }}"
-    package_hash: "48a0eee9a60e07422dce0eb5774754c83889570ca1ee2566c516acbe8af03a9e"
+    package_id: "node"
+    package_version: "24.22.0"
+    package_type: "archive"
+    package_link: "https://nodejs.org/dist/v{{ package_version }}/{{ package_name }}"
+    package_strip: 1
     package_bins:
-      - src: "install.sh"
-    nvm_dir: "{{ ansible_facts['env']['HOME'] }}/.nvm"
-    node_versions:
-      - 24.22.0
+      - src: "bin/node"
+        lnk: "node"
+      - src: "bin/npm"
+        lnk: "npm"
+      - src: "bin/npx"
+        lnk: "npx"
+    npm_prefix: "{{ ansible_facts['env']['HOME'] }}/.local"
   tasks:
-    - name: Check installed version of nvm
-      ansible.builtin.shell: "[ -s '{{ nvm_dir }}/nvm.sh' ] && . '{{ nvm_dir }}/nvm.sh' && nvm --version"
-      args:
-        executable: /bin/bash
-      register: nvm_version_check
-      failed_when: false
-      changed_when: false
-      check_mode: false
-
-    - name: Set installed nvm version fact
+    - name: Set Linux x86_64 package variables
       ansible.builtin.set_fact:
-        installed_nvm_version: "{{ nvm_version_check.stdout | default('') | trim }}"
+        package_name: "node-v{{ package_version }}-linux-x64.tar.xz"
+        package_hash: "cc2f601cee82d9a5a233302fe307abc600727035fd7d2c3a3571755989e95008"
+      when: ansible_facts['system'] == "Linux" and ansible_facts['architecture'] == "x86_64"
+
+    - name: Set Linux aarch64 package variables
+      ansible.builtin.set_fact:
+        package_name: "node-v{{ package_version }}-linux-arm64.tar.xz"
+        package_hash: "fef00bb4d36e1c50104a9775a10359beee98f162b4104dd12472c75065c6a143"
+      when: ansible_facts['system'] == "Linux" and ansible_facts['architecture'] == "aarch64"
+
+    - name: Set macOS x86_64 package variables
+      ansible.builtin.set_fact:
+        package_name: "node-v{{ package_version }}-darwin-x64.tar.xz"
+        package_hash: "b890d687983ddc811641f6739c3ce99d2912c58f9e44b68aa25944037b425305"
+      when: ansible_facts['system'] == "Darwin" and ansible_facts['architecture'] == "x86_64"
+
+    - name: Set macOS arm64 package variables
+      ansible.builtin.set_fact:
+        package_name: "node-v{{ package_version }}-darwin-arm64.tar.xz"
+        package_hash: "75ddfb875bbd868ebe57536f4442225f54dd10f6d2178dd439de869a5c648dc3"
+      when: ansible_facts['system'] == "Darwin" and ansible_facts['architecture'] == "arm64"
 
     - name: Fetch Package
       ansible.builtin.include_tasks: tasks/fetch_package.yml
@@ -34,18 +49,12 @@
     - name: Install Package
       ansible.builtin.include_tasks: tasks/install_package.yml
 
-    # install.sh also updates an existing nvm to this version.
-    - name: Run nvm installer
-      ansible.builtin.command: "{{ package_dir }}/install.sh"
-      environment:
-        NVM_DIR: "{{ nvm_dir }}"
-        PROFILE: /dev/null
-      when: installed_nvm_version != package_version
-      changed_when: true
-
-    - name: Install node.js versions
-      ansible.builtin.shell: ". {{ nvm_dir }}/nvm.sh && nvm install {{ item }}"
-      args:
-        creates: "{{ nvm_dir }}/versions/node/v{{ item }}"
-        executable: /bin/bash
-      loop: "{{ node_versions }}"
+    # Keep `npm install -g` out of the versioned install directory so global
+    # packages survive Node upgrades and their bins land in ~/.local/bin.
+    - name: Set npm global prefix
+      ansible.builtin.lineinfile:
+        path: "{{ ansible_facts['env']['HOME'] }}/.npmrc"
+        regexp: "^prefix="
+        line: "prefix={{ npm_prefix }}"
+        create: true
+        mode: "0600"

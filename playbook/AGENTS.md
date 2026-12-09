@@ -25,10 +25,12 @@ ships a release tarball or single binary. See `playbook-getneovim.yml`.
 - Optional: `package_strip` for archives with a top-level directory.
 - Installs go to `~/.local/opt/<id>-<version>/`, links to `~/.local/bin/`.
 - Bump a tool by changing `package_version` **and** `package_hash` together.
-- Installer scripts/binaries (`rustup-init`, nvm `install.sh`): use
+- Installer scripts/binaries (e.g. `rustup-init`): use
   `package_type: "binary"` and omit `lnk`, then run it from `{{ package_dir }}`
   gated on a version probe (`when: installed_version != package_version`).
-  See `playbook-getrustup.yml` and `playbook-getnodejs.yml`.
+  See `playbook-getrustup.yml`.
+- Prefer a pinned release archive over a version manager (nvm, pyenv) when
+  only one version is needed. See `playbook-getnodejs.yml`.
 - Extend the shared tasks rather than copying their logic into a playbook.
 
 ## Required conventions
