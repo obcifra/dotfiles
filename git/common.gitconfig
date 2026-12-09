@@ -7,7 +7,7 @@
 [gpg]
   program = qubes-gpg-client-wrapper
 [commit]
-  gpgSign = true
+  gpgSign = false
 [alias]
   lg = log --graph --oneline --decorate --all
 [color]
