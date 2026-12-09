@@ -11,7 +11,7 @@ pathremove () {
       NEWPATH=${NEWPATH:+$NEWPATH:}$DIR
     fi
   done
-  export $PATHVARIABLE="$NEWPATH"
+  export "${PATHVARIABLE}=${NEWPATH}"
 }
 # }}}
 
@@ -38,11 +38,14 @@ if [ -f "${HOME}/.bashrc_local" ]; then
   source "${HOME}/.bashrc_local"
 fi
 
-# Side-loaded tools (see playbook/, run via tools/play.sh) take precedence over system packages.
-if [[ ":${PATH}:" != *":${HOME}/.local/bin:"* ]]; then
-  PATH="${HOME}/.local/bin:${PATH}"
-  export PATH
-fi
+# Ordered, highest precedence first: tools side-loaded by playbook/ (run via
+# tools/play.sh), then rustup/cargo, then whatever PATH already holds.
+PATH="${HOME}/.local/bin:${HOME}/.cargo/bin:${PATH}"
+# Drop empty and duplicate entries, keeping the first occurrence. This keeps
+# the order stable when PATH is inherited (nested shells, tmux).
+PATH="$(printf '%s' "${PATH}" | awk -v RS=: -v ORS=: 'length && !seen[$0]++')"
+PATH="${PATH%:}"
+export PATH
 # }}}
 
 # SSH {{{
@@ -59,20 +62,9 @@ if ! pgrep -u "$USER" -x ssh-agent > /dev/null; then
 fi
 # }}}
 
-# Cargo {{{
-if [[ -f "$HOME/.cargo/env" ]]; then
-  source "$HOME/.cargo/env"
-fi
-# }}}
-
 # Node {{{
-if [[ -d "$HOME/.nvm" ]]; then
-  export NVM_DIR="$HOME/.nvm"
-  export NODE_OPTIONS="--use-system-ca"
-  source "$NVM_DIR/nvm.sh"
-  # Bash completion
-  source "$NVM_DIR/bash_completion"
-fi
+# node/npm/npx are installed by playbook-getnodejs.yml into ~/.local/bin.
+export NODE_OPTIONS="--use-system-ca"
 # }}}
 
 # texlive {{{
@@ -84,5 +76,6 @@ fi
 
 # GPG Tools {{{
 # Necessary for TTY-based PIN entry
-export GPG_TTY=$(tty)
+GPG_TTY="$(tty)"
+export GPG_TTY
 # }}}
