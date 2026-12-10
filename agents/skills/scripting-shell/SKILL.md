@@ -1,20 +1,47 @@
 ---
 name: scripting-shell
-description: Write portable POSIX shell scripts with GNU-style CLIs that run unchanged on Linux (Debian, RHEL) and macOS.
+description: Write new, or assess existing, portable POSIX shell scripts with GNU-style CLIs that run unchanged on Linux (Debian, RHEL) and macOS.
 ---
 
 # Shell Script Skill
 
 ## Purpose
-Write robust shell scripts with GNU-style CLIs that run unchanged on
-Debian/Ubuntu, RHEL/Fedora, and macOS. Default to
-POSIX `sh`; it is the only shell language with the same meaning on all of them.
+Write new shell scripts, or assess existing ones, so they run unchanged on
+Debian/Ubuntu, RHEL/Fedora, and macOS with a GNU-style CLI. Default to POSIX
+`sh`; it is the only shell language with the same meaning on all of them.
 
-## Workflow
-1. First, ask clarifying questions to fully specify the desired features
-2. Next, confirm the full CLI signature `-h|--help` with the user and iterate
-3. Once confirmed, proceed with script implementation
-4. Lastly, verify all completion criteria are satisfied
+## Workflow: Writing a Script
+1. Ask clarifying questions to fully specify the desired features
+2. Confirm the full CLI signature `-h|--help` with the user and iterate
+3. Copy `assets/template.sh` and adapt it
+4. Verify all completion criteria are satisfied
+
+## Workflow: Assessing a Script
+1. Read the script; note its shebang, how it is run (executed, sourced,
+   installed), and which platforms it must support
+2. Run static checks:
+   - `shellcheck script` (also `shellcheck -s sh script` for a bash script,
+     to see what blocks a move to POSIX `sh`)
+   - `checkbashisms script` when available
+   - `dash -n script` and `bash -n script` for syntax
+3. Review it against the Best Practices below: bashisms, bash > 3.2
+   features, `getopt`, GNU-only options, quoting, temp files, traps,
+   error handling, and the CLI conventions in `assets/template.sh`
+4. Run it under `dash` and `bash --posix` with representative arguments
+   only if it is safe; ask first if it changes files or system state
+5. Report findings (format below); change the script only when asked,
+   keep its behavior, and re-run the checks afterwards
+
+### Assessment Report
+Group findings by severity, most severe first. For each, give the line,
+the problem, the platforms affected, and the fix.
+- **Breaks:** fails or misbehaves on a target platform
+- **Risky:** works today but is fragile (unquoted expansions, unchecked
+  errors, missing cleanup, locale or path assumptions)
+- **Style:** deviates from the conventions here without breaking anything
+
+End with the platforms the script runs on as-is, and whether it should
+stay bash or can move to POSIX `sh`.
 
 ## Shell Environments
 | OS            | `/bin/sh` | `bash` | Tools | `uname -s` |
@@ -53,60 +80,12 @@ the shebang decides which shell runs the script.
 Dash sets the syntax limit; macOS sets the tool-option limit (BSD) and the
 bash version limit (3.2). A script that keeps to both runs on all three.
 
-## Script Template
-```sh
-#!/bin/sh
-# greet - print a greeting.
-set -eu
-
-PROG=${0##*/}
-VERSION=1.0.0
-
-usage() {
-	cat <<USAGE
-Usage: $PROG [OPTION]... NAME
-Print a greeting for NAME.
-
-  -o, --output FILE  write to FILE instead of stdout
-  -q, --quiet        suppress non-error output
-  -h, --help         display this help and exit
-  -v, --version      output version information and exit
-USAGE
-}
-
-die() { printf '%s: %s\n' "$PROG" "$*" >&2; exit 1; }
-usage_error() { printf '%s: %s\n' "$PROG" "$*" >&2; printf "Try '%s --help'.\n" "$PROG" >&2; exit 2; }
-need() { for c; do command -v "$c" >/dev/null 2>&1 || die "missing required command: $c"; done; }
-
-main() {
-	output=- quiet=0
-	while [ $# -gt 0 ]; do
-		case $1 in
-			-o|--output) [ $# -ge 2 ] || usage_error "option '$1' requires an argument"
-				output=$2; shift ;;
-			--output=*) output=${1#*=} ;;
-			-q|--quiet) quiet=1 ;;
-			-h|--help) usage; exit 0 ;;
-			-v|--version) printf '%s %s\n' "$PROG" "$VERSION"; exit 0 ;;
-			--) shift; break ;;
-			-?*) usage_error "unrecognized option '$1'" ;;
-			*) break ;;
-		esac
-		shift
-	done
-	[ $# -eq 1 ] || usage_error "expected exactly one NAME"
-	name=$1
-
-	[ "$quiet" -eq 1 ] && return 0
-	if [ "$output" = - ]; then
-		printf 'Hello, %s!\n' "$name"
-	else
-		printf 'Hello, %s!\n' "$name" >"$output" || die "cannot write '$output'"
-	fi
-}
-
-main "$@"
-```
+## Assets
+- `assets/template.sh`: POSIX `sh` script skeleton. Shows the `usage()`
+  here-doc, `die`/`usage_error`/`need` helpers, short and long option
+  parsing with `--opt=value` and `--`, exit codes `0`/`1`/`2`, and a
+  `main "$@"` entry point. Use it as the starting point for new scripts
+  and as the reference for CLI conventions when assessing
 
 ## Best Practices
 
@@ -152,7 +131,7 @@ main "$@"
 
 ### Option Parsing
 - Never use `getopt(1)`: macOS ships BSD `getopt` without long options
-- Parse with a `while`/`case` loop (template above) to support both short
+- Parse with a `while`/`case` loop (see `assets/template.sh`) to support both short
   and long flags, `--opt=value`, and `--`
 - `getopts` is acceptable when only short options are required
 - Do not support bundled short flags (`-qv`) unless requested
@@ -212,6 +191,7 @@ behavior on all three platforms.
 - Promote brevity and clarity with fewer, more concise lines
 
 ## Completion Criteria
+Required for new scripts; the checklist for assessments.
 - `-h|--help` matches the user specification for the tool
 - Marked executable with `chmod +x`
 - Passes `shellcheck` (or `uvx --from shellcheck-py shellcheck`) clean;
