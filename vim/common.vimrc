@@ -191,8 +191,7 @@ autocmd Filetype markdown setlocal wrap linebreak nolist textwidth=0 wrapmargin=
 autocmd FileType yaml setlocal shiftwidth=2 tabstop=2 expandtab
 
 " shell
-autocmd Bufread,BufNewFile *.bats set filetype=sh
-autocmd FileType sh,zsh,vim,bats setlocal shiftwidth=2 tabstop=2 expandtab
+autocmd FileType sh,zsh,bash setlocal shiftwidth=2 tabstop=2 expandtab foldmethod=marker foldenable
 
 " vim
 autocmd FileType vim setlocal shiftwidth=2 tabstop=2 expandtab foldmethod=marker foldenable
