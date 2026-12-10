@@ -17,11 +17,11 @@ POSIX `sh`; it is the only shell language with the same meaning on all of them.
 4. Lastly, verify all completion criteria are satisfied
 
 ## Shell Environments
-| Environment | `/bin/sh` is | `bash` version | Userland | `uname -s` |
-|-------------|--------------|----------------|----------|------------|
-| macOS | bash 3.2 in POSIX mode | 3.2 (frozen, GPLv2) | BSD | `Darwin` |
-| Debian/Ubuntu | dash | 5.x | GNU | `Linux` |
-| RHEL/Fedora | bash in POSIX mode | 4.4 (RHEL 8), 5.x (RHEL 9+) | GNU | `Linux` |
+| OS            | `/bin/sh` | `bash` | Tools | `uname -s` |
+|---------------|-----------|--------|-------|------------|
+| macOS         | bash 3.2  | 3.2    | BSD   | `Darwin`   |
+| Debian/Ubuntu | dash      | 5.x    | GNU   | `Linux`    |
+| RHEL/Fedora   | bash      | 4.4+   | GNU   | `Linux`    |
 
 The interactive login shell (zsh on macOS, bash on Linux) does not matter:
 the shebang decides which shell runs the script.
@@ -123,23 +123,25 @@ main "$@"
   check status explicitly where it matters
 
 ### POSIX Syntax (avoid bashisms)
-| Avoid | Use |
-|-------|-----|
-| `[[ ... ]]`, `==` | `[ ... ]`, `=`; `case` for patterns/globs |
-| `echo -e`, `echo -n`, `echo "$var"` | `printf '%s\n' "$var"` |
-| `source file` | `. ./file` |
-| `function foo {` | `foo() {` (snake_case) |
-| `(( i++ ))`, `let` | `i=$((i + 1))` |
-| `{1..10}`, `for ((...))` | `i=1; while [ "$i" -le 10 ]; do ...; i=$((i + 1)); done` |
-| `<<<`, `<(...)` | `printf '%s\n' "$x" \| cmd`, temp files, or here-docs |
-| `$'\t'`, `$"..."` | `tab=$(printf '\t')` |
-| arrays | `"$@"` via `set -- a b c`, or newline-delimited strings |
-| `${var:0:3}`, `${var/a/b}` | `${var#..}`, `${var%..}`, or `cut`/`sed` |
-| `read -a`, `read -p`, `read -s` | `read -r var`; `printf` prompt; `stty -echo` |
-| `&>file` | `>file 2>&1` |
-| `$RANDOM`, `$EUID`, `$BASH_SOURCE` | `od`/`awk` for randomness, `id -u`, `$0` |
-| `which` | `command -v` |
-| `trap ... ERR`, `SIGINT` | `trap ... EXIT INT TERM` (no `SIG` prefix) |
+| Bashism                      | POSIX                             |
+|------------------------------|-----------------------------------|
+| `[[ ]]`, `==`                | `[ ]`, `=`, `case`                |
+| `echo -e`, `-n`, `echo "$v"` | `printf '%s\n' "$v"`              |
+| `source f`                   | `. ./f`                           |
+| `function f {`               | `f() {`                           |
+| `((i++))`, `let`             | `i=$((i + 1))`                    |
+| `{1..9}`, `for ((;;))`       | `while` with a counter            |
+| `<<<`, `<(cmd)`              | pipe, here-doc, temp file         |
+| `$'\t'`                      | `$(printf '\t')`                  |
+| arrays                       | `set -- a b c`, `"$@"`            |
+| `${v:0:3}`, `${v/a/b}`       | `${v#..}`, `${v%..}`, `sed`       |
+| `read -a`, `-p`, `-s`        | `read -r`, `printf`, `stty -echo` |
+| `&>f`                        | `>f 2>&1`                         |
+| `$RANDOM`                    | `awk` `rand()`                    |
+| `$EUID`                      | `id -u`                           |
+| `$BASH_SOURCE`               | `$0`                              |
+| `which`                      | `command -v`                      |
+| `trap ERR`, `SIGINT`         | `trap EXIT`, `INT`                |
 
 - `local` is not POSIX but works in dash, bash, ksh, and busybox; acceptable
 - Always quote expansions: `"$var"`, `"$@"`, `"$(cmd)"`; use `${var}` only
@@ -159,25 +161,26 @@ main "$@"
 Use only POSIX-specified options. GNU-only flags are the most common cause
 of breakage on macOS.
 
-| GNU-only (avoid) | Portable alternative |
-|------------------|----------------------|
-| `sed -i` | `sed ... "$f" >"$tmp" && mv "$tmp" "$f"` |
-| `\+`, `\?`, `\|`, `\s`, `\w` in BRE | `sed -E` / `grep -E` with `[[:space:]]`, `[[:alnum:]_]` |
-| `grep -P`, `grep -o` with PCRE | `grep -E`; `sed`/`awk` for extraction |
-| `readlink -f`, `realpath` | `cd -P -- "$(dirname -- "$p")" && pwd -P` |
-| `date -d`, `date +%N`, `date -I` | `date -u '+%Y-%m-%dT%H:%M:%SZ'`; epoch via `date +%s` |
-| `stat -c` / `stat -f` | `ls -ld`, `wc -c <file`, or `find -newer` |
-| `find -printf`, `-maxdepth`* | `find ... -exec ... {} +`; `-prune` |
-| `xargs -r`, `-d`, `-0`* | `find ... -exec cmd {} +` |
-| `mktemp` without template | `mktemp "${TMPDIR:-/tmp}/prog.XXXXXX"`, `mktemp -d ...` |
-| `sort -V`, `sort -h` | `sort -t. -k1,1n -k2,2n -k3,3n` |
-| `head -n -N` | `sed '$d'` (drop last line), `awk` |
-| `cp --parents`, `cp -t`, `mv -t` | `mkdir -p` then `cp -R` / `mv` |
-| `base64 -w0` | `base64 \| tr -d '\n'` |
-| `sha256sum` alone | `sha256sum` if `command -v` finds it, else `shasum -a 256` |
-| `timeout`, `tac`, `nproc`, `ip`, `ss` | avoid, or detect with `command -v` and fall back |
-| gawk extensions (`gensub`, `asort`, `systime`) | POSIX awk only (Debian ships `mawk`, macOS BSD awk) |
-| `ps -ef --forest`, `ps aux` columns | `ps -o pid= -o comm=` |
+| GNU-only                   | Portable                            |
+|----------------------------|-------------------------------------|
+| `sed -i`                   | `sed ... >"$tmp" && mv`             |
+| BRE `\+`, `\?`, `\s`, `\w` | `-E`, `[[:space:]]`                 |
+| `grep -P`                  | `grep -E`, `sed`, `awk`             |
+| `readlink -f`, `realpath`  | `cd -P` and `pwd -P`                |
+| `date -d`, `+%N`, `-I`     | `date -u +%Y-%m-%dT%H:%M:%SZ`       |
+| `stat -c`, `stat -f`       | `ls -ld`, `wc -c`, `find -newer`    |
+| `find -printf`             | `find -exec ... {} +`               |
+| `find -maxdepth`*          | `-prune`                            |
+| `xargs -r`, `-d`, `-0`*    | `find -exec ... {} +`               |
+| `mktemp` (no template)     | `mktemp "${TMPDIR:-/tmp}/p.XXXXXX"` |
+| `sort -V`, `-h`            | `sort -t. -k1,1n -k2,2n`            |
+| `head -n -1`               | `sed '$d'`                          |
+| `cp --parents`, `-t`       | `mkdir -p`, then `cp -R`            |
+| `base64 -w0`               | `base64 \| tr -d '\n'`              |
+| `sha256sum`                | fall back to `shasum -a 256`        |
+| `timeout`, `tac`, `nproc`  | `command -v`, then fall back        |
+| gawk `gensub`, `asort`     | POSIX awk                           |
+| `ps aux`, `--forest`       | `ps -o pid= -o comm=`               |
 
 \* Widely available but not POSIX; acceptable when the script checks
 behavior on all three platforms.
