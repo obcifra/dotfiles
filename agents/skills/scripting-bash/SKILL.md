@@ -1,33 +1,190 @@
 ---
 name: scripting-bash
-description: Write robust Bash scripts matching GNU/Linux CLI conventions.
+description: Write portable POSIX shell scripts (sh/bash) with GNU-style CLIs that run unchanged on macOS, Debian, and RHEL.
 ---
 
-# Bash Script Skill
+# Shell Script Skill
 
 ## Purpose
-Write robust Bash scripts matching GNU/Linux CLI conventions.
+Write robust shell scripts with GNU-style CLIs that run unchanged on
+macOS, Debian/Ubuntu, and RHEL/Fedora. Default to POSIX `sh`; it is the
+only shell guaranteed with the same semantics on all three.
 
 ## Workflow
 1. First, ask clarifying questions to fully specify the desired features
-2. Next, confirm the full CLI signature `-h|--h` with the user and iterate
-3. One confirmed, proceed with script implementation
+2. Next, confirm the full CLI signature `-h|--help` with the user and iterate
+3. Once confirmed, proceed with script implementation
 4. Lastly, verify all completion criteria are satisfied
 
+## Target Platforms
+| Platform | `/bin/sh` | `bash` | Userland |
+|----------|-----------|--------|----------|
+| macOS | bash 3.2 (POSIX mode) | 3.2 (GPLv2, frozen) | BSD |
+| Debian/Ubuntu | dash | 5.x | GNU |
+| RHEL/Fedora | bash | 5.x | GNU |
+
+Dash is the strictest shell; macOS has the oldest bash and BSD tools.
+Write for the intersection of all three.
+
+## Script Template
+```sh
+#!/bin/sh
+# greet - print a greeting.
+set -eu
+
+PROG=${0##*/}
+VERSION=1.0.0
+
+usage() {
+	cat <<USAGE
+Usage: $PROG [OPTION]... NAME
+Print a greeting for NAME.
+
+  -o, --output FILE  write to FILE instead of stdout
+  -q, --quiet        suppress non-error output
+  -h, --help         display this help and exit
+  -v, --version      output version information and exit
+USAGE
+}
+
+die() { printf '%s: %s\n' "$PROG" "$*" >&2; exit 1; }
+usage_error() { printf '%s: %s\n' "$PROG" "$*" >&2; printf "Try '%s --help'.\n" "$PROG" >&2; exit 2; }
+need() { for c; do command -v "$c" >/dev/null 2>&1 || die "missing required command: $c"; done; }
+
+main() {
+	output=- quiet=0
+	while [ $# -gt 0 ]; do
+		case $1 in
+			-o|--output) [ $# -ge 2 ] || usage_error "option '$1' requires an argument"
+				output=$2; shift ;;
+			--output=*) output=${1#*=} ;;
+			-q|--quiet) quiet=1 ;;
+			-h|--help) usage; exit 0 ;;
+			-v|--version) printf '%s %s\n' "$PROG" "$VERSION"; exit 0 ;;
+			--) shift; break ;;
+			-?*) usage_error "unrecognized option '$1'" ;;
+			*) break ;;
+		esac
+		shift
+	done
+	[ $# -eq 1 ] || usage_error "expected exactly one NAME"
+	name=$1
+
+	[ "$quiet" -eq 1 ] && return 0
+	if [ "$output" = - ]; then
+		printf 'Hello, %s!\n' "$name"
+	else
+		printf 'Hello, %s!\n' "$name" >"$output" || die "cannot write '$output'"
+	fi
+}
+
+main "$@"
+```
+
 ## Best Practices
-- Provide an intuitive CLI consistent with other GNU/Linux tools
-- Promote brevity and clarity with fewer, more conscise lines
-- Use `#!/usr/bin/env bash` and `set -euo pipefail`
-- Document usage in a `usage()` function block
-- Always check for required external commands (`command -v`)
-- Provide explicit error messages with status code checking
-- Use `getopt` for option parsing (provide both short and long flags)
-- Add `-h|--help` and `-v|--version` options
-- Prefer `$(cmd)` over backticks for command substitution
-- Prefer `foo_bar()` syntax for functions (snake_case)
-- Always quote `"${VARIABLE_EXPANSION}"`
+
+### Shell Choice
+- Use `#!/bin/sh` and POSIX syntax by default
+- Use `#!/usr/bin/env bash` only when bash features are truly needed
+  (e.g. arrays); then target **bash 3.2**: no `declare -A`, `mapfile`/`readarray`,
+  `${var,,}`/`${var^^}`, `&>>`, `|&`, `coproc`, `wait -n`, or `${arr[-1]}`
+- Never use `#!/bin/bash` or `#!/usr/bin/bash` (path differs on some systems)
+- Use `set -eu`; enable pipefail only where supported:
+  `(set -o pipefail) 2>/dev/null && set -o pipefail`
+  and never depend on it for correctness (dash may lack it)
+- Do not rely on `set -e` inside functions called from `if`, `&&`, `||`, or `!`;
+  check status explicitly where it matters
+
+### POSIX Syntax (avoid bashisms)
+| Avoid | Use |
+|-------|-----|
+| `[[ ... ]]`, `==` | `[ ... ]`, `=`; `case` for patterns/globs |
+| `echo -e`, `echo -n`, `echo "$var"` | `printf '%s\n' "$var"` |
+| `source file` | `. ./file` |
+| `function foo {` | `foo() {` (snake_case) |
+| `(( i++ ))`, `let` | `i=$((i + 1))` |
+| `{1..10}`, `for ((...))` | `i=1; while [ "$i" -le 10 ]; do ...; i=$((i + 1)); done` |
+| `<<<`, `<(...)` | `printf '%s\n' "$x" \| cmd`, temp files, or here-docs |
+| `$'\t'`, `$"..."` | `tab=$(printf '\t')` |
+| arrays | `"$@"` via `set -- a b c`, or newline-delimited strings |
+| `${var:0:3}`, `${var/a/b}` | `${var#..}`, `${var%..}`, or `cut`/`sed` |
+| `read -a`, `read -p`, `read -s` | `read -r var`; `printf` prompt; `stty -echo` |
+| `&>file` | `>file 2>&1` |
+| `$RANDOM`, `$EUID`, `$BASH_SOURCE` | `od`/`awk` for randomness, `id -u`, `$0` |
+| `which` | `command -v` |
+| `trap ... ERR`, `SIGINT` | `trap ... EXIT INT TERM` (no `SIG` prefix) |
+
+- `local` is not POSIX but works in dash, bash, ksh, and busybox; acceptable
+- Always quote expansions: `"$var"`, `"$@"`, `"$(cmd)"`; use `${var}` only
+  when needed for disambiguation
+- Prefer `$(cmd)` over backticks
+- Use `read -r` and set `IFS=` when reading lines verbatim
+- `printf` format strings are literal; pass data only as arguments
+
+### Option Parsing
+- Never use `getopt(1)`: macOS ships BSD `getopt` without long options
+- Parse with a `while`/`case` loop (template above) to support both short
+  and long flags, `--opt=value`, and `--`
+- `getopts` is acceptable when only short options are required
+- Do not support bundled short flags (`-qv`) unless requested
+
+### Portable External Commands
+Use only POSIX-specified options. GNU-only flags are the most common cause
+of breakage on macOS.
+
+| GNU-only (avoid) | Portable alternative |
+|------------------|----------------------|
+| `sed -i` | `sed ... "$f" >"$tmp" && mv "$tmp" "$f"` |
+| `\+`, `\?`, `\|`, `\s`, `\w` in BRE | `sed -E` / `grep -E` with `[[:space:]]`, `[[:alnum:]_]` |
+| `grep -P`, `grep -o` with PCRE | `grep -E`; `sed`/`awk` for extraction |
+| `readlink -f`, `realpath` | `cd -P -- "$(dirname -- "$p")" && pwd -P` |
+| `date -d`, `date +%N`, `date -I` | `date -u '+%Y-%m-%dT%H:%M:%SZ'`; epoch via `date +%s` |
+| `stat -c` / `stat -f` | `ls -ld`, `wc -c <file`, or `find -newer` |
+| `find -printf`, `-maxdepth`* | `find ... -exec ... {} +`; `-prune` |
+| `xargs -r`, `-d`, `-0`* | `find ... -exec cmd {} +` |
+| `mktemp` without template | `mktemp "${TMPDIR:-/tmp}/prog.XXXXXX"`, `mktemp -d ...` |
+| `sort -V`, `sort -h` | `sort -t. -k1,1n -k2,2n -k3,3n` |
+| `head -n -N` | `sed '$d'` (drop last line), `awk` |
+| `cp --parents`, `cp -t`, `mv -t` | `mkdir -p` then `cp -R` / `mv` |
+| `base64 -w0` | `base64 \| tr -d '\n'` |
+| `sha256sum` alone | `sha256sum` if `command -v` finds it, else `shasum -a 256` |
+| `timeout`, `tac`, `nproc`, `ip`, `ss` | avoid, or detect with `command -v` and fall back |
+| gawk extensions (`gensub`, `asort`, `systime`) | POSIX awk only (Debian ships `mawk`, macOS BSD awk) |
+| `ps -ef --forest`, `ps aux` columns | `ps -o pid= -o comm=` |
+
+\* Widely available but not POSIX; acceptable when the script checks
+behavior on all three platforms.
+
+- Detect a platform only when unavoidable: `case $(uname -s) in Darwin) ...;; Linux) ...;; esac`
+- Prefer feature detection (`command -v`, test a flag) over OS detection
+- Set `LC_ALL=C` for `sort`, `tr`, `grep` ranges, and byte-oriented processing
+- Do not assume GNU coreutils (`g`-prefixed tools from Homebrew) are present
+
+### Robustness
+- Check required external commands up front with `need cmd1 cmd2`
+- Create temp files with `mktemp` and remove them in `trap 'rm -f "$tmp"' EXIT`;
+  also `trap 'exit 130' INT` and `trap 'exit 143' TERM` so EXIT runs
+- Use `--` before untrusted paths (`rm -- "$f"`) and glob as `./*`, not `*`
+- Write diagnostics to stderr prefixed with `$PROG:`; keep data on stdout
+- Exit codes: `0` success, `1` failure, `2` usage error; document others
+- Treat `-` as stdin/stdout where file arguments are accepted
+- Respect `NO_COLOR`; emit color only when `[ -t 1 ]`
+- Do not assume paths: no `/proc`, `/usr/local` on Linux, `/opt/homebrew`,
+  or GNU locations; resolve via `command -v`
+- Use LF line endings; name installed commands without a `.sh` suffix
+
+### Style
+- Provide an intuitive CLI consistent with GNU tools (`-h|--help`, `-v|--version`)
+- Document usage in a `usage()` function that prints via a here-doc
+- Keep logic in small snake_case functions; call `main "$@"` last
+- Promote brevity and clarity with fewer, more concise lines
 
 ## Completion Criteria
 - `-h|--help` matches the user specification for the tool
 - Marked executable with `chmod +x`
-- Passes `shellcheck` (or `uvx --from shellcheck-py shellcheck`) clean
+- Passes `shellcheck` (or `uvx --from shellcheck-py shellcheck`) clean;
+  the `#!/bin/sh` shebang makes it enforce POSIX (use `-s sh` otherwise)
+- `checkbashisms` (from Debian `devscripts`) is clean when available
+- Runs correctly under `dash` and `bash --posix` (and bash 3.2 or
+  macOS `/bin/sh` when available), exercising every option
+- Uses no GNU-only options from the table above, or guards them
