@@ -28,7 +28,8 @@ jobs:
   linux:
     # GitHub has no RHEL or Debian runners, so each distribution runs as a
     # container on the Ubuntu runner. Rocky Linux is binary-compatible with
-    # RHEL and, unlike the RHEL UBI images, packages zsh and tmux.
+    # RHEL and, unlike the RHEL UBI images, packages zsh and tmux. RHEL 9 is
+    # the oldest release supported (RHEL 8 ships tmux 2.7, for example).
     name: Test (${{ matrix.image }})
     runs-on: ubuntu-latest
     container: ${{ matrix.image }}
@@ -40,7 +41,6 @@ jobs:
           - debian:12
           - debian:13
           - ubuntu:24.04
-          - rockylinux/rockylinux:8
           - rockylinux/rockylinux:9
           - rockylinux/rockylinux:10
     steps:
