@@ -1,21 +1,77 @@
 name: CI
 
+# Installs the dotfiles into a scratch prefix on every supported system family
+# and checks that each config loads cleanly and each linked command runs.
+# See test.sh for what is checked.
+
 on:
   push:
-    branches: [ master, feature-* ]
+    branches: [ '**' ]
   pull_request:
     branches: [ master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch makes an in-progress run pointless.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Programs every job must have. A missing one fails the run instead of its
+  # checks being skipped, so coverage cannot shrink when an image changes.
+  DOTFILES_TEST_REQUIRE: bash zsh tmux vim git gpg jq ssh-agent
 
 jobs:
-  test:
-    name: Test
-    runs-on: ${{ matrix.os }}
+  linux:
+    # GitHub has no RHEL or Debian runners, so each distribution runs as a
+    # container on the Ubuntu runner. Rocky Linux is binary-compatible with
+    # RHEL and, unlike the RHEL UBI images, packages zsh and tmux. RHEL 9 is
+    # the oldest release supported (RHEL 8 ships tmux 2.7, for example).
+    name: Test (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    timeout-minutes: 15
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        image:
+          - debian:12
+          - debian:13
+          - ubuntu:24.04
+          - rockylinux/rockylinux:9
+          - rockylinux/rockylinux:10
     steps:
-    - name: Checkout
-      uses: actions/checkout@v2
-    - name: Run Test
-      run: ./test.sh
-      shell: bash
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install test dependencies
+        run: bash .github/scripts/install-test-deps.sh
+
+      - name: Run tests
+        shell: bash
+        run: ./test.sh
+
+  macos:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ macos-latest ]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install test dependencies
+        run: bash .github/scripts/install-test-deps.sh
+
+      - name: Run tests
+        # The runner image puts Homebrew's bash 5 first on PATH, but a stock
+        # Mac runs "#!/usr/bin/env bash" scripts with /bin/bash 3.2. System
+        # directories go first so the tests see what a user would; Homebrew
+        # stays on PATH for tools macOS does not ship (tmux, jq, gpg).
+        run: env PATH="/bin:/usr/bin:/usr/sbin:/sbin:${PATH}" /bin/bash ./test.sh

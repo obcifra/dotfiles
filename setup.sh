@@ -125,7 +125,7 @@ uninstall() {
   symremove "gpg/gpg.conf" "${prefix}/.gnupg" "gpg.conf"
 
   # Agents
-  symremove "agents" "${prefix}" # .agents
+  dotremove "agents" "${prefix}" # .agents
   symremove "agents/agents" "${prefix}/.pi/agent" "agents" # .pi/agent/agents
 
 }

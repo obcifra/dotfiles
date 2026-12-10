@@ -63,7 +63,11 @@ find_containers() {
     parent_devcontainer_dir="${parent_dir}/.devcontainer"
     parent_config_path="${parent_dir}/devcontainer.json"
 
-    mapfile -d '' -t CONFIG_PATHS < <(
+    # A read loop rather than mapfile: macOS ships bash 3.2, which lacks it.
+    CONFIG_PATHS=()
+    while IFS= read -r -d '' config_path; do
+        CONFIG_PATHS+=("${config_path}")
+    done < <(
         {
             if [[ -d "${current_devcontainer_dir}" ]]; then
                 find "${current_devcontainer_dir}" -type f -name devcontainer.json -print0
@@ -160,7 +164,9 @@ run_container() {
         podman_args+=(--publish "${port}:${port}")
     done < <(jq -r '.forwardPorts // [] | .[]' "${config_path}")
 
-    if ! podman image ls --format '{{.Repository}}:{{.Tag}}' | grep -Fqx -- "${image}"; then
+    # grep reads from a process substitution, not a pipe: with pipefail, grep -q
+    # exiting at the first match could fail the pipeline (SIGPIPE in podman).
+    if ! grep -Fqx -- "${image}" < <(podman image ls --format '{{.Repository}}:{{.Tag}}'); then
         die "image does not exist locally: ${image}"
     fi
 
@@ -169,22 +175,17 @@ run_container() {
 }
 
 main() {
-    local parsed
     local action
+    local -a positional=()
 
-    require_command getopt
     require_command find
     require_command grep
     require_command jq
     require_command sort
 
-    parsed="$(getopt --options hv --longoptions help,version --name "${PROGRAM_NAME}" -- "$@")" \
-        || {
-            usage >&2
-            exit 2
-        }
-    eval set -- "${parsed}"
-    while true; do
+    # Hand-rolled parsing: macOS ships BSD getopt, which has no long options.
+    # Options may appear before or after the command.
+    while (($# > 0)); do
         case "$1" in
             -h|--help)
                 usage
@@ -196,10 +197,22 @@ main() {
                 ;;
             --)
                 shift
+                positional+=("$@")
                 break
+                ;;
+            -?*)
+                printf '%s: unrecognized option: %s\n' "${PROGRAM_NAME}" "$1" >&2
+                usage >&2
+                exit 2
+                ;;
+            *)
+                positional+=("$1")
+                shift
                 ;;
         esac
     done
+    # ${arr[@]+...} avoids "unbound variable" on empty arrays (bash < 4.4, set -u)
+    set -- ${positional[@]+"${positional[@]}"}
 
     (($# >= 1)) || {
         usage >&2
