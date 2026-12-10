@@ -44,7 +44,8 @@ installed () {
 }
 
 # Runs a command with a fresh, minimal environment whose HOME is the prefix,
-# so the checks see only the installed dotfiles, never the caller's own.
+# so the checks see only the installed dotfiles, never the caller's own. tmux
+# gets a private server in the prefix, so the caller's sessions are untouched.
 in_home () {
   env -i \
     HOME="${PREFIX}" \
@@ -54,6 +55,7 @@ in_home () {
     SHELL="$(command -v bash)" \
     TERM="dumb" \
     TMPDIR="${PREFIX}/.tmp" \
+    TMUX_TMPDIR="${PREFIX}/.tmp" \
     "$@"
 }
 
@@ -97,7 +99,9 @@ runs () {
 }
 
 setup () {
-  PREFIX="$(mktemp -d "${TMPDIR:-/tmp}/test_dotfiles.XXXXXX")"
+  # Under /tmp, not $TMPDIR: macOS's $TMPDIR is long, and the tmux and
+  # ssh-agent sockets created in the prefix must fit the 104-byte limit.
+  PREFIX="$(mktemp -d /tmp/test_dotfiles.XXXXXX)"
   # Resolve symlinks (macOS: /var -> /private/var) so -ef and paths compare.
   PREFIX="$(cd "${PREFIX}" && pwd -P)"
   mkdir -p "${PREFIX}/.tmp"
@@ -229,6 +233,53 @@ test_commands () {
     check "${_command} -h runs" \
       runs in_home "${PREFIX}/.local/bin/${_command}" -h
   done
+
+  if installed jq; then
+    check "devcontainer ls lists every config" devcontainer_lists
+  fi
+  if installed tmux && installed vim; then
+    check "new-session builds a workspace" new_session_builds_workspace
+  fi
+}
+
+# devcontainer ls finds configs in .devcontainer/*/, paths with spaces too.
+devcontainer_lists () {
+  local _project="${PREFIX}/project" _out _expected
+  mkdir -p "${_project}/.devcontainer/one two" "${_project}/.devcontainer/three"
+  echo '{"name": "alpha", "image": "a"}' \
+    > "${_project}/.devcontainer/one two/devcontainer.json"
+  echo '{"image": "b"}' > "${_project}/.devcontainer/three/devcontainer.json"
+
+  _out="$(cd "${_project}" &&
+    limited in_home "${PREFIX}/.local/bin/devcontainer" ls 2>&1)"
+  _expected="alpha
+three"
+  [ "${_out}" = "${_expected}" ] && return 0
+  printf '  expected:\n%s\n  got:\n%s\n' "${_expected}" "${_out}" | sed 's/^/  | /'
+  return 1
+}
+
+# new-session, run from inside a tmux session, adds a window with editor,
+# agent and shell panes, and the editor keeps running.
+new_session_builds_workspace () {
+  local _socket _panes _status=0
+  mkdir -p "${PREFIX}/project"
+  in_home tmux new-session -d -s base -x 120 -y 40 || return 1
+  _socket="$(in_home tmux display-message -p '#{socket_path}')"
+
+  runs in_home env TMUX="${_socket},0,0" \
+    "${PREFIX}/.local/bin/new-session" --ade "${PREFIX}/project" || _status=1
+  # Give the editor time to start, or to fail (remain-on-exit keeps the pane).
+  sleep 2
+  _panes="$(in_home tmux list-panes -t 'base:{end}' \
+    -F '#{pane_title}:#{?pane_dead,dead,live}' | sort | tr '\n' ' ')"
+  in_home tmux kill-server >/dev/null 2>&1
+
+  [ "${_status}" -eq 0 ] || return 1
+  [ "${_panes}" = "agent:live editor:live shell:live " ] && return 0
+  printf '  | expected panes: agent:live editor:live shell:live\n'
+  printf '  | got panes:      %s\n' "${_panes}"
+  return 1
 }
 
 test_uninstall () {
