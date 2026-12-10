@@ -1,14 +1,14 @@
 ---
-name: scripting-bash
-description: Write portable POSIX shell scripts (sh/bash) with GNU-style CLIs that run unchanged on macOS, Debian, and RHEL.
+name: scripting-shell
+description: Write portable POSIX shell scripts with GNU-style CLIs that run unchanged on macOS, Debian, RHEL, and Git Bash (MSYS2) on Windows.
 ---
 
 # Shell Script Skill
 
 ## Purpose
 Write robust shell scripts with GNU-style CLIs that run unchanged on
-macOS, Debian/Ubuntu, and RHEL/Fedora. Default to POSIX `sh`; it is the
-only shell guaranteed with the same semantics on all three.
+macOS, Debian/Ubuntu, RHEL/Fedora, and Git Bash on Windows. Default to
+POSIX `sh`; it is the only shell language with the same meaning on all of them.
 
 ## Workflow
 1. First, ask clarifying questions to fully specify the desired features
@@ -16,15 +16,82 @@ only shell guaranteed with the same semantics on all three.
 3. Once confirmed, proceed with script implementation
 4. Lastly, verify all completion criteria are satisfied
 
-## Target Platforms
-| Platform | `/bin/sh` | `bash` | Userland |
-|----------|-----------|--------|----------|
-| macOS | bash 3.2 (POSIX mode) | 3.2 (GPLv2, frozen) | BSD |
-| Debian/Ubuntu | dash | 5.x | GNU |
-| RHEL/Fedora | bash | 5.x | GNU |
+## Shell Environments
+| Environment | `/bin/sh` is | `bash` version | Userland | `uname -s` |
+|-------------|--------------|----------------|----------|------------|
+| macOS | bash 3.2 in POSIX mode | 3.2 (frozen, GPLv2) | BSD | `Darwin` |
+| Debian/Ubuntu | dash | 5.x | GNU | `Linux` |
+| RHEL/Fedora | bash in POSIX mode | 4.4 (RHEL 8), 5.x (RHEL 9+) | GNU | `Linux` |
+| Git Bash (Windows) | bash 5.x (MSYS2 build) | 5.x | GNU subset (MSYS2) | `MINGW64_NT-*` |
+| MSYS2 / Cygwin | bash | 5.x | GNU (MSYS2/Cygwin) | `MSYS_NT-*` / `CYGWIN_NT-*` |
 
-Dash is the strictest shell; macOS has the oldest bash and BSD tools.
-Write for the intersection of all three.
+The interactive login shell (zsh on macOS, bash on Linux) does not matter:
+the shebang decides which shell runs the script.
+
+### macOS
+- `/bin/sh` runs bash 3.2 in POSIX mode, so some bashisms work under
+  `#!/bin/sh` here and then fail on Debian
+- `/bin/bash` is 3.2 forever (Apple will not ship GPLv3); a newer bash
+  from Homebrew may come first in `PATH` for `env bash`, but do not count on it
+- Tools are BSD: `sed`, `date`, `stat`, `find`, `xargs`, `awk`, `grep`,
+  `base64` take different options from GNU (see the table below)
+- APFS is case-insensitive by default; `README` and `readme` are the same file
+
+### Debian/Ubuntu
+- `/bin/sh` is dash: small, fast, strict POSIX. Most bashisms fail outright
+  (`[[`, arrays, `function`, `source`, `$'..'`, `{a..b}`); pipefail is
+  missing in dash 0.5.12 and earlier
+- `awk` is `mawk`, not gawk, on many installs
+- Minimal images (containers) may lack `curl`, `less`, `file`, and `ps` (procps)
+
+### RHEL/Fedora
+- `/bin/sh` is bash in POSIX mode, so bashisms under `#!/bin/sh` mostly *work*
+  here and hide portability bugs; test on dash before trusting a RHEL run
+- RHEL 8 has bash 4.4, so some bash 5 features (`$EPOCHSECONDS`,
+  `${var@U}`, `wait -p`) are also out
+- Minimal and UBI images may lack `which`, `hostname`, `tar`, `diff`, `procps-ng`
+
+### Git Bash (Git for Windows) and MSYS2
+Git Bash is a trimmed MSYS2: bash 5.x plus GNU coreutils, `sed`, `gawk`,
+`grep`, `find`, compiled against the MSYS2 POSIX emulation layer (derived
+from Cygwin). `sh` runs bash. The syntax is the most permissive of all
+targets; the trouble comes from Windows underneath it:
+- **Line endings:** with `core.autocrlf=true`, scripts check out with CRLF
+  and fail with `$'\r': command not found`. Pin LF in `.gitattributes`
+  (`*.sh text eol=lf`, plus each extensionless script by name)
+- **Paths:** POSIX paths are `/c/Users/me`, Windows paths `C:\Users\me`.
+  Convert with `cygpath -u` / `cygpath -w` only when talking to native
+  Windows programs; quote everything, since paths often contain spaces
+  (`Program Files`)
+- **Argument conversion:** when MSYS runs a native `.exe`, it rewrites
+  arguments that look like POSIX paths (`/foo` becomes `C:/Program Files/Git/foo`).
+  This breaks options like `/v` or `--prefix=/app` passed to Windows tools or `docker`.
+  Disable per command with `MSYS_NO_PATHCONV=1` (Git Bash) or
+  `MSYS2_ARG_CONV_EXCL='*'` (MSYS2)
+- **Executable bit:** Windows does not store it. `chmod +x` is mostly a no-op;
+  record it in git with `git update-index --chmod=+x script`. The shebang
+  works inside Git Bash; from `cmd` or PowerShell run `bash script`
+- **Missing tools:** Git Bash leaves out much of MSYS2 (e.g. `make`, `rsync`,
+  `zip`, `man`, `jq`); check with `command -v`
+- **Shadowed commands:** Windows has its own `find.exe`, `sort.exe`, `timeout.exe`.
+  Git Bash puts `/usr/bin` first, but a script started with a different `PATH`
+  can pick up the Windows one
+- **Processes and signals:** `fork` is emulated and slow, so prefer one `awk`
+  or `sed` over loops that spawn a command per line. `ps`, `kill`, and `/proc`
+  only see MSYS processes; interactive native console programs may need `winpty`
+- **Symlinks:** `ln -s` copies files unless symlinks are enabled
+  (Developer Mode and `MSYS=winsymlinks:nativestrict`); do not rely on them
+- **Filesystem:** NTFS is case-insensitive; reserved names (`CON`, `NUL`, `AUX`)
+  and `:` `*` `?` `"` `<` `>` `|` cannot appear in file names
+- **Environment:** `$HOME` is usually `/c/Users/<name>`; `/tmp` maps to the
+  Windows temp folder; `$USER` may be unset (use `${USER:-$USERNAME}`)
+- WSL is a real Linux distribution; treat it as Debian/Ubuntu, except for
+  files under `/mnt/c` (Windows permissions, slow, case-insensitive)
+
+### Write for the Intersection
+Dash sets the syntax limit, macOS sets the tool-option limit (BSD) and the
+bash version limit (3.2), and Git Bash sets the filesystem and process
+limits. A script that keeps to all four runs everywhere.
 
 ## Script Template
 ```sh
@@ -155,7 +222,8 @@ of breakage on macOS.
 \* Widely available but not POSIX; acceptable when the script checks
 behavior on all three platforms.
 
-- Detect a platform only when unavoidable: `case $(uname -s) in Darwin) ...;; Linux) ...;; esac`
+- Detect a platform only when unavoidable:
+  `case $(uname -s) in Darwin) ...;; Linux) ...;; MINGW*|MSYS*|CYGWIN*) ...;; esac`
 - Prefer feature detection (`command -v`, test a flag) over OS detection
 - Set `LC_ALL=C` for `sort`, `tr`, `grep` ranges, and byte-oriented processing
 - Do not assume GNU coreutils (`g`-prefixed tools from Homebrew) are present
@@ -171,7 +239,10 @@ behavior on all three platforms.
 - Respect `NO_COLOR`; emit color only when `[ -t 1 ]`
 - Do not assume paths: no `/proc`, `/usr/local` on Linux, `/opt/homebrew`,
   or GNU locations; resolve via `command -v`
-- Use LF line endings; name installed commands without a `.sh` suffix
+- Use LF line endings, pinned in `.gitattributes` for Windows checkouts
+- Name installed commands without a `.sh` suffix
+- Keep file names portable: no case-only differences, no `:` or other
+  characters Windows rejects
 
 ### Style
 - Provide an intuitive CLI consistent with GNU tools (`-h|--help`, `-v|--version`)
@@ -187,4 +258,7 @@ behavior on all three platforms.
 - `checkbashisms` (from Debian `devscripts`) is clean when available
 - Runs correctly under `dash` and `bash --posix` (and bash 3.2 or
   macOS `/bin/sh` when available), exercising every option
+- Contains no CRLF (`grep -c "$(printf '\r')" script` prints `0`)
+- Passes no POSIX-looking arguments to native Windows programs without
+  `MSYS_NO_PATHCONV=1`, if it may run under Git Bash
 - Uses no GNU-only options from the table above, or guards them
