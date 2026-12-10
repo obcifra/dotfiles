@@ -74,14 +74,14 @@ configure_window() {
     tmux set-option -w -t "${window_target}" pane-border-format ' #{pane_title} '
 
     # Split vertically first so the shell spans the bottom 20% of the window.
-    shell_pane=$(tmux split-window -d -v -p 20 -P -F '#{pane_id}' \
+    shell_pane=$(tmux split-window -d -v -l 20% -P -F '#{pane_id}' \
         -t "${editor_pane}" -c "${target_directory}")
 
     tmux select-pane -t "${editor_pane}" -T editor
     tmux select-pane -t "${shell_pane}" -T shell
     if [[ "${workspace_mode}" == ade ]]; then
         # The remaining top area is split 60/40 between editor and agent.
-        agent_pane=$(tmux split-window -d -h -p 40 -P -F '#{pane_id}' \
+        agent_pane=$(tmux split-window -d -h -l 40% -P -F '#{pane_id}' \
             -t "${editor_pane}" -c "${target_directory}")
         tmux select-pane -t "${agent_pane}" -T agent
     fi
@@ -98,25 +98,18 @@ configure_window() {
 }
 
 main() {
-    local parsed_options target_input target_directory window_name session_name window_target
+    local target_input target_directory window_name session_name window_target
     local selected_mode="" workspace_mode=ade
     local -a editor_command
+    local -a positional=()
     local inside_tmux=false
 
     require_command basename
-    require_command getopt
     require_command tmux
 
-    if ! parsed_options=$(getopt --options hv --longoptions ade,ide,help,version \
-        --name "${PROGRAM_NAME}" -- "$@"); then
-        usage >&2
-        exit 2
-    fi
-    # getopt emits shell-quoted arguments; this is its documented interface.
-    # shellcheck disable=SC2086
-    eval set -- "${parsed_options}"
-
-    while true; do
+    # Hand-rolled parsing: macOS ships BSD getopt, which has no long options.
+    # Options may appear before or after the directory.
+    while (($# > 0)); do
         case "$1" in
             --ade|--ide)
                 workspace_mode=${1#--}
@@ -136,10 +129,22 @@ main() {
                 ;;
             --)
                 shift
+                positional+=("$@")
                 break
+                ;;
+            -?*)
+                printf '%s: unrecognized option: %s\n' "${PROGRAM_NAME}" "$1" >&2
+                usage >&2
+                exit 2
+                ;;
+            *)
+                positional+=("$1")
+                shift
                 ;;
         esac
     done
+    # ${arr[@]+...} avoids "unbound variable" on empty arrays (bash < 4.4, set -u)
+    set -- ${positional[@]+"${positional[@]}"}
 
     (($# <= 1)) || {
         usage >&2
