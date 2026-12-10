@@ -1,6 +1,6 @@
 ---
 name: scripting-shell
-description: Write new, or assess existing, portable POSIX shell scripts with GNU-style CLIs that run unchanged on Linux (Debian, RHEL) and macOS.
+description: Write or assess portable POSIX shell scripts for Linux and macOS.
 ---
 
 # Shell Script Skill
