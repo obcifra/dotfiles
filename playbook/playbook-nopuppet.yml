@@ -1,0 +1,23 @@
+---
+# Removes the Puppet directories from PATH in ~/.bashrc_local, which
+# ~/.bashrc sources after /etc/bashrc and after defining pathremove.
+- name: Remove Puppet from PATH
+  hosts: localhost
+  become: false
+  vars:
+    nopuppet_rc: "{{ ansible_facts['env']['HOME'] }}/.bashrc_local"
+    nopuppet_paths:
+      - "/opt/puppetlabs/puppet/bin"
+      - "/opt/puppetlabs/bin"
+  tasks:
+    - name: Remove Puppet directories from PATH in bashrc_local
+      ansible.builtin.blockinfile:
+        path: "{{ nopuppet_rc }}"
+        marker: "# {mark} ANSIBLE MANAGED BLOCK: nopuppet"
+        block: |
+          # Not a puppet
+          {% for dir in nopuppet_paths %}
+          pathremove "{{ dir }}"
+          {% endfor %}
+        mode: "0644"
+        create: true

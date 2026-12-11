@@ -19,10 +19,6 @@ pathremove () {
 if [ -f "/etc/bashrc" ]; then
   source "/etc/bashrc"
 fi
-
-# Not a puppet
-pathremove "/opt/puppetlabs/puppet/bin"
-pathremove "/opt/puppetlabs/bin"
 # }}}
 
 # Bash Colors {{{
@@ -34,6 +30,7 @@ fi
 # }}}
 
 # System Path {{{
+# Machine-specific settings; may use pathremove (e.g. playbook-nopuppet.yml).
 if [ -f "${HOME}/.bashrc_local" ]; then
   source "${HOME}/.bashrc_local"
 fi
@@ -69,13 +66,6 @@ fi
 # Node {{{
 # node/npm/npx are installed by playbook-getnodejs.yml into ~/.local/bin.
 export NODE_OPTIONS="--use-system-ca"
-# }}}
-
-# texlive {{{
-if [[ -d "$HOME/.local/texlive" ]]; then
-  export TEXLIVE_ROOT="$HOME/.local/texlive/2023/bin/x86_64-linux/"
-  export PATH="$TEXLIVE_ROOT:$PATH"
-fi
 # }}}
 
 # GPG Tools {{{
