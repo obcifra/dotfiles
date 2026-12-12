@@ -112,6 +112,8 @@ setup () {
   echo "existing .vimrc"     > "${PREFIX}/.vimrc"
   echo "existing .gitconfig" > "${PREFIX}/.gitconfig"
   ln -s "/dev/null" "${PREFIX}/.inputrc"
+  mkdir -p "${PREFIX}/.claude/skills/synced"
+  echo "existing CLAUDE.md"  > "${PREFIX}/.claude/CLAUDE.md"
 }
 
 teardown () {
@@ -150,7 +152,14 @@ test_install () {
 
   check "agents links" eval '
     [ "${ROOT}/agents" -ef "${PREFIX}/.agents" ] &&
-    [ "${ROOT}/agents/agents" -ef "${PREFIX}/.pi/agent/agents" ]'
+    [ "${ROOT}/agents/agents" -ef "${PREFIX}/.pi/agent/agents" ] &&
+    [ "${ROOT}/agents/AGENTS.md" -ef "${PREFIX}/.pi/agent/AGENTS.md" ] &&
+    [ "${ROOT}/agents/AGENTS.md" -ef "${PREFIX}/.claude/CLAUDE.md" ] &&
+    [ -s "${PREFIX}/.claude/CLAUDE.md.old" ]'
+
+  check "claude skills link" eval '
+    [ "${ROOT}/agents/skills" -ef "${PREFIX}/.claude/skills" ] &&
+    [ -d "${PREFIX}/.claude/skills.old/synced" ]'
 
   if installed git; then
     check "git links" eval '
@@ -289,6 +298,7 @@ test_uninstall () {
   local _link _left=""
   for _link in .bash_profile .bashrc .inputrc .gitconfig .tmux.conf .vimrc \
       .vim .zshrc .muttrc .gnupg/gpg.conf .agents .pi/agent/agents \
+      .pi/agent/AGENTS.md .claude/CLAUDE.md .claude/skills \
       .local/bin/play .local/bin/new-session .local/bin/devcontainer \
       .local/bin/gpg-encrypt .local/bin/gpg-decrypt .local/bin/gpg-sign; do
     [ -L "${PREFIX}/${_link}" ] && _left="${_left} ${_link}"
@@ -300,7 +310,9 @@ test_uninstall () {
     [ -s "${PREFIX}/.bashrc" ] &&
     [ -s "${PREFIX}/.zshrc" ] &&
     [ -s "${PREFIX}/.vimrc" ] &&
-    [ -s "${PREFIX}/.gitconfig" ]'
+    [ -s "${PREFIX}/.gitconfig" ] &&
+    [ -s "${PREFIX}/.claude/CLAUDE.md" ] &&
+    [ -d "${PREFIX}/.claude/skills/synced" ]'
 }
 
 trap teardown EXIT

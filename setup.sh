@@ -21,7 +21,7 @@ show_help() {
 }
 
 # Creates symlinks to dotfiles in the prefix directory.
-# Backs up any existing dotfiles with a ".old" suffix.
+# Backs up any existing file or directory with a ".old" suffix.
 syminstall () {
   local _source="${1}"
   local _prefix="${2}"
@@ -30,7 +30,7 @@ syminstall () {
   if [ -L "${_prefix}/${_target}" ]; then
     ln -sfn "${DOTFILES_ROOT}/${_source}" "${_prefix}/${_target}"
   else
-    if [ -f "${_prefix}/${_target}" ]; then
+    if [ -e "${_prefix}/${_target}" ]; then
       mv "${_prefix}/${_target}" "${_prefix}/${_target}.old"
       print_success "Create backup of ${_prefix}/${_target}"
     fi
@@ -40,7 +40,7 @@ syminstall () {
 }
 
 # Removes symlinks to dotfiles in the prefix directory.
-# Restores any existing dotfiles with a ".old" suffix.
+# Restores any backup with a ".old" suffix.
 symremove () {
   local _source="${1}"
   local _prefix="${2}"
@@ -52,7 +52,7 @@ symremove () {
   fi
 
   # Restore any ".old" dotfiles
-  if [ -f "${_prefix}/${_target}.old" ]; then
+  if [ -e "${_prefix}/${_target}.old" ] && [ ! -e "${_prefix}/${_target}" ]; then
     mv "${_prefix}/${_target}.old" "${_prefix}/${_target}"
     print_success "Restore backup of ${_prefix}/${_target}"
   fi
@@ -124,9 +124,12 @@ uninstall() {
   # GPG
   symremove "gpg/gpg.conf" "${prefix}/.gnupg" "gpg.conf"
 
-  # Agents
+  # Agents (pi and Claude Code)
   dotremove "agents" "${prefix}" # .agents
   symremove "agents/agents" "${prefix}/.pi/agent" "agents" # .pi/agent/agents
+  symremove "agents/AGENTS.md" "${prefix}/.pi/agent" "AGENTS.md"
+  symremove "agents/AGENTS.md" "${prefix}/.claude" "CLAUDE.md"
+  symremove "agents/skills" "${prefix}/.claude" "skills" # .claude/skills
 
 }
 
@@ -204,10 +207,16 @@ install() {
     print_warning "GPG is not installed; skipping gpg.conf setup."
   fi
 
-  # Agents
+  # Agents (pi and Claude Code)
+  # pi reads skills from ~/.agents/skills; Claude Code from ~/.claude/skills.
+  # Claude Code also syncs claude.ai skills into agents/skills/synced
+  # (gitignored) through this link.
   dotinstall "agents" "${prefix}" # .agents
-  mkdir -p "${prefix}/.pi/agent"
+  mkdir -p "${prefix}/.pi/agent" "${prefix}/.claude"
   syminstall "agents/agents" "${prefix}/.pi/agent" "agents" # .pi/agent/agents
+  syminstall "agents/AGENTS.md" "${prefix}/.pi/agent" "AGENTS.md"
+  syminstall "agents/AGENTS.md" "${prefix}/.claude" "CLAUDE.md"
+  syminstall "agents/skills" "${prefix}/.claude" "skills" # .claude/skills
 }
 
 # Parse options
