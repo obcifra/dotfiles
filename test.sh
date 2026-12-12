@@ -112,6 +112,8 @@ setup () {
   echo "existing .vimrc"     > "${PREFIX}/.vimrc"
   echo "existing .gitconfig" > "${PREFIX}/.gitconfig"
   ln -s "/dev/null" "${PREFIX}/.inputrc"
+  mkdir -p "${PREFIX}/.config"
+  echo "existing kcminputrc" > "${PREFIX}/.config/kcminputrc"
   mkdir -p "${PREFIX}/.claude/skills/synced"
   echo "existing CLAUDE.md"  > "${PREFIX}/.claude/CLAUDE.md"
 }
@@ -134,7 +136,9 @@ test_required () {
 
 test_install () {
   echo "test: Executing ${ROOT}/setup.sh ${PREFIX}"
-  check "setup.sh install exits 0" "${ROOT}/setup.sh" "${PREFIX}"
+  # Claim a KDE desktop so the KDE-only links are installed and checked.
+  check "setup.sh install exits 0" \
+    env XDG_CURRENT_DESKTOP=KDE "${ROOT}/setup.sh" "${PREFIX}"
 
   check "bash links" eval '
     [ "${ROOT}/bash/common.bash_profile" -ef "${PREFIX}/.bash_profile" ] &&
@@ -160,6 +164,10 @@ test_install () {
   check "claude skills link" eval '
     [ "${ROOT}/agents/skills" -ef "${PREFIX}/.claude/skills" ] &&
     [ -d "${PREFIX}/.claude/skills.old/synced" ]'
+
+  check "kde links" eval '
+    [ "${ROOT}/kde/kcminputrc" -ef "${PREFIX}/.config/kcminputrc" ] &&
+    [ -s "${PREFIX}/.config/kcminputrc.old" ]'
 
   if installed git; then
     check "git links" eval '
@@ -297,7 +305,7 @@ test_uninstall () {
 
   local _link _left=""
   for _link in .bash_profile .bashrc .inputrc .gitconfig .tmux.conf .vimrc \
-      .vim .zshrc .muttrc .gnupg/gpg.conf .agents .pi/agent/agents \
+      .vim .zshrc .muttrc .gnupg/gpg.conf .config/kcminputrc .agents .pi/agent/agents \
       .pi/agent/AGENTS.md .claude/CLAUDE.md .claude/skills \
       .local/bin/play .local/bin/new-session .local/bin/devcontainer \
       .local/bin/gpg-encrypt .local/bin/gpg-decrypt .local/bin/gpg-sign; do
@@ -311,6 +319,7 @@ test_uninstall () {
     [ -s "${PREFIX}/.zshrc" ] &&
     [ -s "${PREFIX}/.vimrc" ] &&
     [ -s "${PREFIX}/.gitconfig" ] &&
+    [ -s "${PREFIX}/.config/kcminputrc" ] &&
     [ -s "${PREFIX}/.claude/CLAUDE.md" ] &&
     [ -d "${PREFIX}/.claude/skills/synced" ]'
 }
