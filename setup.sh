@@ -76,15 +76,6 @@ dotremove () {
   symremove "${_source}" "${_prefix}" "${_target}"
 }
 
-# True if the current desktop is KDE. XDG_CURRENT_DESKTOP is a
-# colon-separated list, such as "KDE" or "ubuntu:KDE".
-is_kde () {
-  case ":${XDG_CURRENT_DESKTOP:-}:" in
-    *:KDE:*) return 0 ;;
-    *) return 1 ;;
-  esac
-}
-
 # Commands linked into <prefix>/.local/bin as "source:name" pairs.
 BIN_LINKS=(
   "tools/play.sh:play"
@@ -132,9 +123,6 @@ uninstall() {
 
   # GPG
   symremove "gpg/gpg.conf" "${prefix}/.gnupg" "gpg.conf"
-
-  # KDE (removed whatever the desktop, since the link may predate a switch)
-  symremove "kde/kcminputrc" "${prefix}/.config" "kcminputrc"
 
   # Agents (pi and Claude Code)
   dotremove "agents" "${prefix}" # .agents
@@ -217,13 +205,6 @@ install() {
     syminstall "gpg/gpg.conf" "${prefix}/.gnupg" "gpg.conf"
   else
     print_warning "GPG is not installed; skipping gpg.conf setup."
-  fi
-
-  # KDE (kcminputrc: key repeat instead of the press-and-hold accent menu)
-  if is_kde; then
-    mkdir -p "${prefix}/.config"
-    syminstall "kde/kcminputrc" "${prefix}/.config" "kcminputrc"
-    print_warning "Desktop is not KDE; skipping kcminputrc setup."
   fi
 
   # Agents (pi and Claude Code)
