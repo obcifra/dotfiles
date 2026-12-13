@@ -49,6 +49,8 @@ in `~/.local/bin`). See `playbook-getclaude.yml` and `playbook-getpi.yml`.
 - Pin `<tool>_package: "<name>@<version>"`; gate the install on
   `npm ls --global <pkg>` so the second run is `changed=0` and version bumps
   upgrade.
+- Exception: self-updating tools (pi and its packages) are unpinned; gate
+  only on presence and let the tool update itself.
 - Start with `ansible.builtin.import_playbook: playbook-getnodejs.yml` (named
   "Install Node.js") so the playbook works on a fresh machine; it is
   `changed=0` when Node.js is already installed.
@@ -76,7 +78,8 @@ in `~/.local/bin`). See `playbook-getclaude.yml` and `playbook-getpi.yml`.
 
 ## Security
 
-- Pin every version. No `latest`, `stable`, or unpinned URLs.
+- Pin every version. No `latest`, `stable`, or unpinned URLs. (Exception:
+  self-updating tools; see npm-distributed tools.)
 - Every download must use `get_url` with `checksum: "sha256:<hash>"`. Do not
   pipe `curl | sh`. Installer scripts must be downloaded, checksummed, then run.
 - Downloads are untrusted: do not execute from the download directory

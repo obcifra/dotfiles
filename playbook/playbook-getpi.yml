@@ -5,8 +5,13 @@
 - name: Install Pi coding agent
   hosts: localhost
   become: false
+  # Pi and its packages auto-update, so they are deliberately unpinned:
+  # install the latest when missing, then leave updates to pi.
   vars:
-    pi_package: "@earendil-works/pi-coding-agent@1.8.0"
+    pi_package: "@earendil-works/pi-coding-agent"
+    pi_context_package: "npm:pi-context"
+    pi_subagents_package: "npm:@tintinweb/pi-subagents"
+    pi_claude_code_package: "git:github.com/earendil-works/pi-claude-code"
     pi_path: "{{ ansible_facts['env']['HOME'] }}/.local/bin:{{ ansible_facts['env']['PATH'] }}"
   tasks:
     - name: Install Pi coding agent
@@ -19,3 +24,45 @@
         PATH: "{{ pi_path }}"
       register: pi_install
       changed_when: "'installed' in pi_install.stdout"
+
+    - name: List pi packages
+      ansible.builtin.command: pi list
+      environment:
+        PATH: "{{ pi_path }}"
+      register: pi_packages
+      changed_when: false
+      check_mode: false
+
+    - name: Install pi-context package
+      ansible.builtin.command: pi install {{ pi_context_package }}
+      environment:
+        PATH: "{{ pi_path }}"
+      when: pi_context_package not in pi_packages.stdout
+      changed_when: true
+
+    - name: Install pi-subagents package
+      ansible.builtin.command: pi install {{ pi_subagents_package }}
+      environment:
+        PATH: "{{ pi_path }}"
+      when: pi_subagents_package not in pi_packages.stdout
+      changed_when: true
+
+    - name: Check for Claude Code
+      ansible.builtin.shell: command -v claude
+      args:
+        executable: /bin/bash
+      environment:
+        PATH: "{{ pi_path }}"
+      register: claude_probe
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Install pi-claude-code package
+      ansible.builtin.command: pi install {{ pi_claude_code_package }}
+      environment:
+        PATH: "{{ pi_path }}"
+      when:
+        - claude_probe.rc == 0
+        - pi_claude_code_package not in pi_packages.stdout
+      changed_when: true

@@ -5,39 +5,65 @@
 # Setup
 
 ## 1. Clone and Run Setup
+`setup.sh` links helper commands, including `play`, into `~/.local/bin`.
+
 ```bash
 git clone https://github.com/obcifra/dotfiles.git
 dotfiles/setup.sh $HOME
 ```
 
-`setup.sh` links helper commands, including `play`, into `~/.local/bin`.
-
-## 2. Install Essential Tools
-Playbooks are run with `play` (`tools/play.sh`), which runs Ansible through
-`uvx`; never call `ansible-playbook` directly. Playbook names are resolved
-against `playbook/`, so `play` works from any directory.
+## 2. Bootstrap Playbooks
+If `uvx` is not yet installed, fetch a pinned, checksummed `uv/uvx` version.
 
 ```bash
-# Only if uvx is not installed yet: fetch a pinned, checksummed uv/uvx
-# into ~/.local/bootstrap (Linux x86_64 only)
+# Bootstrap uv/uvx into ~/.local/bootstrap (Linux x86_64 only)
 play --bootstrap
-
-# Install uv and Python permanently (removes the bootstrap copy)
-play playbook-getpython.yml
 ```
 
-## 3. Install Optional Tools
+Call playbooks using `play`; never call `ansible-playbook` directly.
+Use `play -c <file>` for a dry run and `play -h` for all options.
+`play` resolves playbook names from `playbook/`; it works from any directory.
+See `playbook/` for the full list of playbooks.
+
+## 3. Install Environments
+Install python and node; most other playbooks require these.
+
 ```bash
-play playbook-getctags.yml
-play playbook-getneovim.yml
+play playbook-getpython.yml # Also replaces bootstrapped uv/uvx
 play playbook-getnodejs.yml
 
 # npm-based tools also install Node.js if it is missing
 play playbook-getpi.yml
 ```
 
-Use `play -c <file>` for a dry run and `play -h` for all options. See
-`playbook/` for the full list of playbooks.
+## 4. Install User Tools
+Install user tools using playbooks.
+
+```bash
+play playbook-getpass.yml
+play playbook-getneovim.yml
+play playbook-getopenspec.yml
+play playbook-getclaude.yml
+play playbook-getpi.yml
+```
+
+`playbook-getpi.yml` also installs several pi packages:
+- `pi-context`
+- `pi-subagents` 
+- `pi-claude-code` (when Claude Code is already installed)
+
+Pi and its packages are unpinned.
+The playbook installs the latest, when missing; deferring to `pi update`.
+`setup.sh` shares one configuration from `agents/` between pi and Claude Code:
+
+| Source               | pi                              | Claude Code                    |
+| -------------------- | ------------------------------- | ------------------------------ |
+| `agents/AGENTS.md`   | `~/.pi/agent/AGENTS.md`         | `~/.claude/CLAUDE.md`          |
+| `agents/skills/`     | `~/.agents/skills/`             | `~/.claude/skills/`            |
+| `agents/agents/`     | `~/.pi/agent/agents/`           | (pi format; not linked)        |
+
+Claude Code syncs claude.ai skills into `agents/skills/synced/`.
+This folder is ignored by git.
 
 # How-To
 
