@@ -12,7 +12,7 @@ git clone https://github.com/obcifra/dotfiles.git
 dotfiles/setup.sh $HOME
 ```
 
-## 2. Bootstrap Playbook
+## 2. Bootstrap Playbooks
 If `uvx` is not yet installed, fetch a pinned, checksummed `uv/uvx` version.
 
 ```bash
@@ -36,13 +36,13 @@ play playbook-getnodejs.yml
 play playbook-getpi.yml
 ```
 
-## 4. Install Tools
-Install tools using playbooks.
-Some tools auto-update; whereas others require explicit version bumps.
+## 4. Install User Tools
+Install user tools using playbooks.
 
 ```bash
 play playbook-getpass.yml
 play playbook-getneovim.yml
+play playbook-getopenspec.yml
 play playbook-getclaude.yml
 play playbook-getpi.yml
 ```
@@ -54,8 +54,6 @@ play playbook-getpi.yml
 
 Pi and its packages are unpinned.
 The playbook installs the latest, when missing; deferring to `pi update`.
-
-## 5. Configure Agentic tools
 `setup.sh` shares one configuration from `agents/` between pi and Claude Code:
 
 | Source               | pi                              | Claude Code                    |
