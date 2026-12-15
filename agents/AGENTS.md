@@ -15,7 +15,8 @@ applyTo: "**"
 - Do the simplest thing that could possibly work.
 
 ## Design Guidelines
-- **IMPORTANT**: Describe the solution and get feedback before writing code.
+- **IMPORTANT**: Describe the solution and get feedback before writing code
+  **UNLESS** already following a workflow or methodology like openspec.
 - Use design patterns and best practices where appropriate.
 
 ## Documentation Guidelines
