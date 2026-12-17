@@ -18,17 +18,17 @@ or reposition ordinary single newlines inside eligible prose.
 ## Workflow
 
 1. Identify prose regions where a single newline is rendered like ordinary whitespace.
-2. Exclude syntax-sensitive regions and constructs listed below.
+2. Exclude syntax-sensitive regions and constructs for languages listed below.
 3. Break after sentences first, then at natural clause boundaries where useful.
    Read the prose aloud: a pause for emphasis or breath is usually a candidate.
+   Restore sentences with arbitrary line breaks and then reform them using SemBr.
 4. Prefer lines of at most 80 characters, but never exceeding 100 characters.
-   Preserve syntax and meaning rather than forcing a bad break.
+   Preserve syntax and meaning rather than forcing an arbitrary break.
    Exceed 80 characters when no genuine semantic boundary is available.
-   SemBr is not column wrapping.
-   - Do not split a determiner or modifier from its noun,
-   - Do not split a subject from its finite verb,
-   - Do not split an auxiliary from its verb,
-   - Do not split a verb or preposition from a required complement
+   - Do not split a determiner or modifier from its noun.
+   - Do not split a subject from its finite verb.
+   - Do not split an auxiliary from its verb.
+   - Do not split a verb or preposition from a required complement.
    - Treat a restrictive relative clause as part of its noun phrase.
      Do not break between a noun and “that,” “which,” or “who” solely for width.
      (For example, retain “an importer that understands older projects”).
@@ -80,11 +80,13 @@ and do not split tokens or delimiters.
 
 Practical extensions: `.adoc`, `.asciidoc`, `.asc`.
 
-Apply SemBr to ordinary paragraph text, where adjacent source lines are joined for rendering.
+Apply SemBr to ordinary paragraph text,
+where adjacent source lines are joined for rendering.
 Preserve attribute entries, block titles and attributes, 
 list markers and list continuation lines, table cells, comments, include directives, 
 and delimited listing,  literal, source, passthrough, and verse content.
-Do not add breaks where the `hardbreaks` option is active or alter an explicit hard break ending in ` +`.
+Do not add breaks where the `hardbreaks` option is active
+or alter an explicit hard break ending in ` +`.
 Break before an inline construct rather than inside an attribute reference,
 macro, cross-reference, or inline delimiter pair.
 
