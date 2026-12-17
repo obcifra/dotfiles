@@ -1,6 +1,6 @@
 ---
-name: policy-retro
-description: Policy for reviewing pi agent session logs and recommending improvements to agents, skills, and prompts.
+name: stance-retro
+description: Agent stance for retrospective sessions on agent session logs.
 ---
 
 # Agent Log Review Mode
