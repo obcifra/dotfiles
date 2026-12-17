@@ -5,8 +5,6 @@
 - name: Install Pi coding agent
   hosts: localhost
   become: false
-  # Pi and its packages auto-update, so they are deliberately unpinned:
-  # install the latest when missing, then leave updates to pi.
   vars:
     pi_package: "@earendil-works/pi-coding-agent"
     pi_context_package: "npm:pi-context"
@@ -24,6 +22,20 @@
         PATH: "{{ pi_path }}"
       register: pi_install
       changed_when: "'installed' in pi_install.stdout"
+
+    - name: Update existing npm Pi installation
+      ansible.builtin.command: npm update --global {{ pi_package }}
+      environment:
+        PATH: "{{ pi_path }}"
+      when: "'installed' not in pi_install.stdout"
+      changed_when: true
+
+    - name: Update existing Pi extensions
+      ansible.builtin.command: pi update --extensions
+      environment:
+        PATH: "{{ pi_path }}"
+      when: "'installed' not in pi_install.stdout"
+      changed_when: true
 
     - name: List pi packages
       ansible.builtin.command: pi list
