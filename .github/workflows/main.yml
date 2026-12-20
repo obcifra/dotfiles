@@ -23,6 +23,9 @@ env:
   # Programs every job must have. A missing one fails the run instead of its
   # checks being skipped, so coverage cannot shrink when an image changes.
   DOTFILES_TEST_REQUIRE: bash zsh tmux vim git gpg jq ssh-agent
+  # Also test `play --bootstrap` and a playbook dry run with the bootstrapped
+  # uv (see test.sh). These download uv, ansible-core and a Python.
+  DOTFILES_TEST_BOOTSTRAP: "1"
 
 jobs:
   linux:
@@ -61,7 +64,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ macos-latest ]
+        # macos-latest is Apple Silicon, where play --bootstrap must refuse
+        # cleanly; macos-15-intel (GitHub's last x86_64 image, retired in
+        # fall 2027) runs the real bootstrap on Darwin x86_64.
+        os: [ macos-latest, macos-15-intel ]
     steps:
       - name: Checkout
         uses: actions/checkout@v5

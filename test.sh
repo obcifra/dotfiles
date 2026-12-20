@@ -10,6 +10,9 @@
 #                          A missing one fails the run instead of having its
 #                          checks skipped, so CI coverage cannot shrink
 #                          silently when a runner image changes.
+#   DOTFILES_TEST_BOOTSTRAP  Set to 1 to test `play --bootstrap`, which
+#                          downloads uv from GitHub, and then a dry run of a
+#                          playbook, which downloads ansible-core from PyPI.
 
 # The eval'd checks are single-quoted on purpose: they expand when run.
 # shellcheck disable=SC2016
@@ -84,6 +87,18 @@ silent () {
   [ "${_status}" -eq 0 ] && [ -z "${_out}" ] && return 0
   printf '  exit status %d from: %s\n' "${_status}" "$*"
   [ -n "${_out}" ] && printf '%s\n' "${_out}" | sed 's/^/  | /'
+  return 1
+}
+
+# succeeds COMMAND...: succeeds if COMMAND exits 0, showing its output if not.
+# For commands that report progress on stderr (uv does).
+succeeds () {
+  local _out _status
+  _out="$(limited "$@" 2>&1 </dev/null)"
+  _status=$?
+  [ "${_status}" -eq 0 ] && return 0
+  printf '  exit status %d from: %s\n' "${_status}" "$*"
+  [ -n "${_out}" ] && printf '%s\n' "${_out}" | tail -n 20 | sed 's/^/  | /'
   return 1
 }
 
@@ -291,6 +306,57 @@ new_session_builds_workspace () {
   return 1
 }
 
+# play --bootstrap installs the pinned uv on a supported platform, and play
+# can then run a playbook with it. Elsewhere it must refuse cleanly.
+test_bootstrap () {
+  if [ "${DOTFILES_TEST_BOOTSTRAP:-0}" != 1 ]; then
+    skip "play --bootstrap (set DOTFILES_TEST_BOOTSTRAP=1; needs network)"
+    return
+  fi
+  case "$(uname -s)/$(uname -m)" in
+    Linux/x86_64|Darwin/x86_64) ;;
+    *)
+      check "play --bootstrap refuses $(uname -s) $(uname -m)" bootstrap_refuses
+      return
+      ;;
+  esac
+
+  # Downloads take longer than an ordinary check.
+  local CHECK_TIMEOUT=300
+  local _version _dir="${PREFIX}/.local/bootstrap"
+  _version="$(sed -n 's/^BOOTSTRAP_UV_VERSION="\(.*\)"$/\1/p' "${ROOT}/tools/play.sh")"
+
+  check "required program curl is installed" has curl
+  check "play --bootstrap installs uv" \
+    runs in_home "${PREFIX}/.local/bin/play" --bootstrap
+  check "bootstrapped uv and uvx are ${_version}" eval '
+    [ "$("${_dir}/uv" --version | cut -d" " -f2)" = "${_version}" ] &&
+    [ "$("${_dir}/uvx" --version | cut -d" " -f2)" = "${_version}" ]'
+  check "bootstrap directory is private" eval '
+    [ "$(ls -ld "${_dir}" | cut -c1-10)" = "drwx------" ]'
+  check "play --bootstrap again keeps the existing uv" eval '
+    limited in_home "${PREFIX}/.local/bin/play" --bootstrap 2>&1 |
+      grep -q "already bootstrapped"'
+  # Proves play finds the bootstrapped uvx and ansible-playbook runs with it.
+  # nopuppet needs no downloads of its own, and --check changes nothing.
+  check "play -c runs a playbook with the bootstrapped uvx" \
+    succeeds in_home "${PREFIX}/.local/bin/play" -c playbook-nopuppet.yml
+}
+
+# play --bootstrap on an unsupported platform exits non-zero with an error
+# naming the platform, and installs nothing.
+bootstrap_refuses () {
+  local _out
+  if _out="$(limited in_home "${PREFIX}/.local/bin/play" --bootstrap 2>&1)"; then
+    printf '  | exited 0 on an unsupported platform\n'
+    return 1
+  fi
+  printf '%s\n' "${_out}" | grep -q "supports Linux and Darwin x86_64 only" &&
+    [ ! -e "${PREFIX}/.local/bootstrap" ] && return 0
+  printf '%s\n' "${_out}" | sed 's/^/  | /'
+  return 1
+}
+
 test_uninstall () {
   echo "test: Executing ${ROOT}/setup.sh -u ${PREFIX}"
   check "setup.sh uninstall exits 0" "${ROOT}/setup.sh" -u "${PREFIX}"
@@ -321,6 +387,7 @@ test_required
 test_install
 test_configs
 test_commands
+test_bootstrap
 test_uninstall
 
 if [ "${FAILURES}" -ne 0 ]; then
