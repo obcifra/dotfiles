@@ -104,9 +104,6 @@ main() {
     local -a positional=()
     local inside_tmux=false
 
-    require_command basename
-    require_command tmux
-
     # Hand-rolled parsing: macOS ships BSD getopt, which has no long options.
     # Options may appear before or after the directory.
     while (($# > 0)); do
@@ -150,6 +147,9 @@ main() {
         usage >&2
         exit 2
     }
+    # Checked after parsing, so -h and -v work without them.
+    require_command basename
+    require_command tmux
     target_input=${1:-.}
     [[ -d "${target_input}" ]] || die "not a directory: ${target_input}"
     target_directory=$(cd "${target_input}" && pwd -P)
