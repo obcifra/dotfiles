@@ -28,6 +28,8 @@
         src: "{{ tmpdir.path }}/{{ anki }}"
         dest: "{{ tmpdir.path }}"
         extra_opts: ["--strip-components=1"]
+      # In check mode the download is skipped, so there is nothing to unpack yet.
+      when: not ansible_check_mode
 
     - name: Install Anki
       ansible.builtin.shell: >
