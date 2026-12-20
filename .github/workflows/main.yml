@@ -64,18 +64,30 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-latest is Apple Silicon, where play --bootstrap must refuse
-        # cleanly; macos-15-intel (GitHub's last x86_64 image, retired in
-        # fall 2027) runs the real bootstrap on Darwin x86_64.
-        os: [ macos-latest, macos-15-intel ]
+        include:
+          # Apple Silicon: the full suite. play --bootstrap must refuse
+          # cleanly here, as it supports x86_64 only.
+          - os: macos-latest
+            brew: true
+            require: bash zsh tmux vim git gpg jq ssh-agent
+          # Darwin x86_64, for the real play --bootstrap. GitHub's last Intel
+          # image (retired in fall 2027). Homebrew has no Intel bottles, and
+          # building tmux and gnupg from source outlasts the job, so this
+          # job tests with what macOS ships; tmux, jq and gpg checks skip.
+          - os: macos-15-intel
+            brew: false
+            require: bash zsh vim git ssh-agent
     steps:
       - name: Checkout
         uses: actions/checkout@v5
 
       - name: Install test dependencies
+        if: matrix.brew
         run: bash .github/scripts/install-test-deps.sh
 
       - name: Run tests
+        env:
+          DOTFILES_TEST_REQUIRE: ${{ matrix.require }}
         # The runner image puts Homebrew's bash 5 first on PATH, but a stock
         # Mac runs "#!/usr/bin/env bash" scripts with /bin/bash 3.2. System
         # directories go first so the tests see what a user would; Homebrew
