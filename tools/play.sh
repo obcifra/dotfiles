@@ -107,12 +107,14 @@ bootstrap_uv() {
         "https://github.com/astral-sh/uv/releases/download/${BOOTSTRAP_UV_VERSION}/${asset}"
     verify_sha256 "$sha256" "${tmp}/${asset}"
 
-    mkdir -p -- "${tmp}/extract"
+    # No "--" in this block: macOS chmod rejects it, and every path here is
+    # absolute (under $HOME or mktemp's directory), so none can start with "-".
+    mkdir -p "${tmp}/extract"
     tar -xzf "${tmp}/${asset}" -C "${tmp}/extract" --strip-components=1
 
-    mkdir -p -- "$BOOTSTRAP_DIR"
-    chmod 0700 -- "$BOOTSTRAP_DIR"
-    install -m 0755 -- "${tmp}/extract/uv" "${tmp}/extract/uvx" "$BOOTSTRAP_DIR/"
+    mkdir -p "$BOOTSTRAP_DIR"
+    chmod 0700 "$BOOTSTRAP_DIR"
+    install -m 0755 "${tmp}/extract/uv" "${tmp}/extract/uvx" "$BOOTSTRAP_DIR/"
     echo "Bootstrapped uv ${BOOTSTRAP_UV_VERSION} into ${BOOTSTRAP_DIR}"
 }
 
