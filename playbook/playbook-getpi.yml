@@ -43,6 +43,8 @@
         PATH: "{{ pi_path }}"
       register: pi_packages
       changed_when: false
+      # pi is absent in check mode on a fresh machine (its install is skipped).
+      failed_when: pi_packages.rc != 0 and not ansible_check_mode
       check_mode: false
 
     - name: Install pi-context package

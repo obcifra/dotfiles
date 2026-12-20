@@ -6,9 +6,7 @@
     package_id: "uv"
     package_version: "0.13.9"
     package_type: "archive"
-    package_name: "uv-x86_64-unknown-linux-gnu.tar.gz"
     package_link: "https://github.com/astral-sh/uv/releases/download/{{ package_version }}/{{ package_name }}"
-    package_hash: "a7fbaff2b9a271d85c1bdb540941090fd1ce011797b4abeb48e4dcd39c2471d5"
     package_strip: 1
     package_bins:
       - src: "uv"
@@ -21,6 +19,19 @@
       - "3.13"
       - "3.14"
   tasks:
+    # Keep in sync with the bootstrap pins in tools/play.sh.
+    - name: Set Linux x86_64 package variables
+      ansible.builtin.set_fact:
+        package_name: "uv-x86_64-unknown-linux-gnu.tar.gz"
+        package_hash: "a7fbaff2b9a271d85c1bdb540941090fd1ce011797b4abeb48e4dcd39c2471d5"
+      when: ansible_facts['system'] == "Linux" and ansible_facts['architecture'] == "x86_64"
+
+    - name: Set macOS x86_64 package variables
+      ansible.builtin.set_fact:
+        package_name: "uv-x86_64-apple-darwin.tar.gz"
+        package_hash: "617a3211261b0fc739562f0071aa34e9739797c510208ede8e2977c30903d041"
+      when: ansible_facts['system'] == "Darwin" and ansible_facts['architecture'] == "x86_64"
+
     - name: Fetch uv
       ansible.builtin.include_tasks: tasks/fetch_package.yml
 

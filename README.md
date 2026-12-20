@@ -16,7 +16,7 @@ dotfiles/setup.sh $HOME
 If `uvx` is not yet installed, fetch a pinned, checksummed `uv/uvx` version.
 
 ```bash
-# Bootstrap uv/uvx into ~/.local/bootstrap (Linux x86_64 only)
+# Bootstrap uv/uvx into ~/.local/bootstrap (Linux and macOS, x86_64 only)
 play --bootstrap
 ```
 

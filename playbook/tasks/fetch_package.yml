@@ -5,6 +5,9 @@
     state: directory
     mode: "0700"
   register: local_cache
+  # get_url needs an existing dest directory even in check mode (where it
+  # still verifies the URL), so create this empty cache directory regardless.
+  check_mode: false
 
 - name: Fetch {{ package_name }}
   ansible.builtin.get_url:

@@ -4,9 +4,31 @@
 
 # Captured at top level: inside a function, $0 is the function name in zsh.
 SCRIPT_NAME="${0##*/}"
+
+# Prints the absolute, symlink-free path of $1. Uses realpath when present;
+# macOS only ships it from 13 (Ventura), so fall back to a readlink loop
+# (BSD readlink has no -f).
+resolve_path() {
+    if command -v realpath >/dev/null 2>&1; then
+        realpath -- "$1"
+        return
+    fi
+    local path="$1" dir link
+    while [ -L "$path" ]; do
+        dir="$(cd -P -- "$(dirname -- "$path")" && pwd)"
+        link="$(readlink -- "$path")"
+        case "$link" in
+            /*) path="$link" ;;
+            *) path="${dir}/${link}" ;;
+        esac
+    done
+    dir="$(cd -P -- "$(dirname -- "$path")" && pwd)"
+    printf '%s/%s\n' "$dir" "${path##*/}"
+}
+
 # Resolve symlinks (e.g. ~/.local/bin/play) to find the sibling playbook/
 # directory, which holds ansible.cfg, .ansible-lint and the playbooks.
-PLAYBOOK_DIR="$(cd -- "$(dirname -- "$(realpath -- "$0")")/../playbook" && pwd)"
+PLAYBOOK_DIR="$(cd -- "$(dirname -- "$(resolve_path "$0")")/../playbook" && pwd)"
 
 usage() {
     cat <<EOF
@@ -36,16 +58,37 @@ set -euo pipefail
 
 # Pinned bootstrap uv (keep in sync with playbook-getpython.yml)
 BOOTSTRAP_UV_VERSION="0.13.9"
-BOOTSTRAP_UV_SHA256="a7fbaff2b9a271d85c1bdb540941090fd1ce011797b4abeb48e4dcd39c2471d5"
+BOOTSTRAP_UV_SHA256_LINUX_X86_64="a7fbaff2b9a271d85c1bdb540941090fd1ce011797b4abeb48e4dcd39c2471d5"
+BOOTSTRAP_UV_SHA256_DARWIN_X86_64="617a3211261b0fc739562f0071aa34e9739797c510208ede8e2977c30903d041"
 BOOTSTRAP_DIR="${HOME}/.local/bootstrap"
 
-bootstrap_uv() {
-    local arch asset
-    arch="$(uname -m)"
-    if [ "$(uname -s)" != "Linux" ] || [ "$arch" != "x86_64" ]; then
-        echo "Error: bootstrap supports Linux x86_64 only (found $(uname -s) $arch)." >&2
-        return 1
+# Verifies that file $2 has sha256 $1. macOS has shasum but no sha256sum.
+verify_sha256() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        echo "$1  $2" | sha256sum --check --quiet -
+    else
+        echo "$1  $2" | shasum --algorithm 256 --check --quiet -
     fi
+}
+
+bootstrap_uv() {
+    local os arch asset sha256
+    os="$(uname -s)"
+    arch="$(uname -m)"
+    case "${os}/${arch}" in
+        Linux/x86_64)
+            asset="uv-x86_64-unknown-linux-gnu.tar.gz"
+            sha256="$BOOTSTRAP_UV_SHA256_LINUX_X86_64"
+            ;;
+        Darwin/x86_64)
+            asset="uv-x86_64-apple-darwin.tar.gz"
+            sha256="$BOOTSTRAP_UV_SHA256_DARWIN_X86_64"
+            ;;
+        *)
+            echo "Error: bootstrap supports Linux and Darwin x86_64 only (found ${os} ${arch})." >&2
+            return 1
+            ;;
+    esac
 
     if [ -x "${BOOTSTRAP_DIR}/uv" ] &&
         [ "$("${BOOTSTRAP_DIR}/uv" --version 2>/dev/null | cut -d' ' -f2)" = "$BOOTSTRAP_UV_VERSION" ]; then
@@ -53,7 +96,6 @@ bootstrap_uv() {
         return 0
     fi
 
-    asset="uv-x86_64-unknown-linux-gnu.tar.gz"
     # Global (not local) so the EXIT trap can still see it under set -u.
     # EXIT rather than RETURN: zsh has no RETURN trap.
     tmp="$(mktemp -d)"
@@ -63,7 +105,7 @@ bootstrap_uv() {
     curl --fail --silent --show-error --location \
         --output "${tmp}/${asset}" \
         "https://github.com/astral-sh/uv/releases/download/${BOOTSTRAP_UV_VERSION}/${asset}"
-    echo "${BOOTSTRAP_UV_SHA256}  ${tmp}/${asset}" | sha256sum --check --quiet -
+    verify_sha256 "$sha256" "${tmp}/${asset}"
 
     mkdir -p -- "${tmp}/extract"
     tar -xzf "${tmp}/${asset}" -C "${tmp}/extract" --strip-components=1
@@ -212,7 +254,7 @@ fi
 
 # Resolve the file, then run from playbook/ so ansible.cfg and
 # .ansible-lint apply regardless of the caller's working directory.
-PLAYBOOK_FILE="$(realpath -- "$PLAYBOOK_FILE")"
+PLAYBOOK_FILE="$(resolve_path "$PLAYBOOK_FILE")"
 cd -- "$PLAYBOOK_DIR"
 
 if [ "$LINT_MODE" -eq 1 ]; then
