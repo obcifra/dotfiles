@@ -121,11 +121,21 @@ jobs:
             exit 1
           fi
 
+      - name: Warm up git under Rosetta
+        # The first x86_64 launch of git on a fresh runner is translated by
+        # Rosetta, which can exceed test.sh's 30-second per-check timeout.
+        # Translations are cached system-wide, so pay that cost once here.
+        # The timing shows how long it took.
+        shell: arch -x86_64 /bin/bash --noprofile --norc -euo pipefail {0}
+        run: time git --version
+
       - name: Run tests
         shell: arch -x86_64 /bin/bash --noprofile --norc -euo pipefail {0}
         run: ./test.sh
 
       - name: Bootstrap uv
+        # Runs even if the tests fail, to report on every x86_64 path.
+        if: ${{ !cancelled() }}
         # Exercises the Darwin x86_64 asset, its pinned hash and the shasum
         # fallback (macOS has no sha256sum), then runs the Intel binary.
         shell: arch -x86_64 /bin/bash --noprofile --norc -euo pipefail {0}
@@ -135,6 +145,8 @@ jobs:
           "${HOME}/.local/bootstrap/uv" --version
 
       - name: Dry-run the Python playbook
+        # Runs even if the tests fail, to report on every x86_64 path.
+        if: ${{ !cancelled() }}
         # Exercises the playbook's per-platform uv selection.
         shell: arch -x86_64 /bin/bash --noprofile --norc -euo pipefail {0}
         run: tools/play.sh -c playbook-getpython.yml
