@@ -111,7 +111,8 @@ bootstrap_uv() {
     tar -xzf "${tmp}/${asset}" -C "${tmp}/extract" --strip-components=1
 
     mkdir -p -- "$BOOTSTRAP_DIR"
-    chmod 0700 -- "$BOOTSTRAP_DIR"
+    # No "--": macOS chmod treats it as a file name. The path is absolute.
+    chmod 0700 "$BOOTSTRAP_DIR"
     install -m 0755 -- "${tmp}/extract/uv" "${tmp}/extract/uvx" "$BOOTSTRAP_DIR/"
     echo "Bootstrapped uv ${BOOTSTRAP_UV_VERSION} into ${BOOTSTRAP_DIR}"
 }
