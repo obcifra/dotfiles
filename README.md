@@ -41,6 +41,7 @@ Install user tools using playbooks.
 
 ```bash
 play playbook-getpass.yml
+play playbook-getgh.yml
 play playbook-getneovim.yml
 play playbook-getopenspec.yml
 play playbook-getclaude.yml
