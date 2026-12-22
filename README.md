@@ -102,6 +102,20 @@ git init && git config user.email "me@email.domain"
 remote add origin git@github.com:me/vault.git
 ```
 
+# Testing
+`test.sh` installs the dotfiles into a scratch prefix and checks every config
+and linked command; `.github/scripts/install-test-deps.sh` installs what it
+needs (on macOS, `tmux`, `jq` and `gnupg` via Homebrew; `play` itself does
+not use Homebrew). CI (`.github/workflows/main.yml`) runs it on Debian, Ubuntu, Rocky
+Linux and macOS (Apple Silicon).
+
+Intel Macs (Darwin x86_64) are tested on the Apple Silicon runner under
+Rosetta 2, because GitHub is retiring its Intel macOS runners. That job also
+runs `play --bootstrap` and `play -c playbook-getpython.yml`, so the Intel uv
+download is exercised. It does not cover macOS older than 13, or differences
+between Rosetta and real Intel hardware. Apple plans to keep Rosetta 2 only
+through macOS 27.
+
 # Uninstall
 ```bash
 dotfiles/setup.sh -u $HOME

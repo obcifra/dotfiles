@@ -75,3 +75,66 @@ jobs:
         # directories go first so the tests see what a user would; Homebrew
         # stays on PATH for tools macOS does not ship (tmux, jq, gpg).
         run: env PATH="/bin:/usr/bin:/usr/sbin:/sbin:${PATH}" /bin/bash ./test.sh
+
+  macos-x86_64:
+    # GitHub is retiring its Intel macOS runners, so Intel Macs are tested on
+    # the Apple Silicon runner under Rosetta 2. Steps after the dependency
+    # install run in an x86_64 bash; universal binaries it launches (uname,
+    # curl, shasum, ...) then run as x86_64 too, so play.sh sees
+    # Darwin/x86_64 and fetches the Intel uv. Arm64-only Homebrew tools
+    # (tmux, jq, gpg) still run natively, which is fine: they are test tools,
+    # not code under test.
+    #
+    # Not covered: macOS older than 13 (the realpath fallback in play.sh) and
+    # differences between Rosetta and real Intel hardware. Apple plans to
+    # keep Rosetta 2 generally available only through macOS 27.
+    name: Test (macos-latest, x86_64 via Rosetta)
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install Rosetta 2 if missing
+        run: |
+          if ! arch -x86_64 /usr/bin/true 2>/dev/null; then
+            sudo softwareupdate --install-rosetta --agree-to-license
+          fi
+
+      - name: Install test dependencies
+        # Natively: arm64 Homebrew refuses to run under Rosetta.
+        run: bash .github/scripts/install-test-deps.sh
+
+      - name: Put system directories first on PATH
+        # As in the macos job: a stock Mac runs "#!/usr/bin/env bash" with
+        # /bin/bash 3.2, not Homebrew's bash. GITHUB_PATH prepends each line,
+        # so this leaves /bin first for the steps that follow.
+        run: printf '%s\n' /sbin /usr/sbin /usr/bin /bin >> "$GITHUB_PATH"
+
+      - name: Check the shell runs as x86_64
+        shell: arch -x86_64 /bin/bash --noprofile --norc -euo pipefail {0}
+        run: |
+          machine="$(uname -m)"
+          echo "uname -m: ${machine}"
+          if [ "$machine" != "x86_64" ]; then
+            echo "Expected x86_64 under Rosetta, got ${machine}" >&2
+            exit 1
+          fi
+
+      - name: Run tests
+        shell: arch -x86_64 /bin/bash --noprofile --norc -euo pipefail {0}
+        run: ./test.sh
+
+      - name: Bootstrap uv
+        # Exercises the Darwin x86_64 asset, its pinned hash and the shasum
+        # fallback (macOS has no sha256sum), then runs the Intel binary.
+        shell: arch -x86_64 /bin/bash --noprofile --norc -euo pipefail {0}
+        run: |
+          tools/play.sh --bootstrap
+          file "${HOME}/.local/bootstrap/uv"
+          "${HOME}/.local/bootstrap/uv" --version
+
+      - name: Dry-run the Python playbook
+        # Exercises the playbook's per-platform uv selection.
+        shell: arch -x86_64 /bin/bash --noprofile --norc -euo pipefail {0}
+        run: tools/play.sh -c playbook-getpython.yml
