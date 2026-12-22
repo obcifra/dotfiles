@@ -1,0 +1,52 @@
+---
+# Installs the GitHub CLI (gh) from its pinned release archive.
+#
+# Every archive unpacks to one top folder, gh_<version>_<os>_<arch>/. The
+# macOS archives are zips, and unzip has no --strip-components, so instead of
+# package_strip the binary is addressed through that folder (gh_dir).
+- name: Fetch and install GitHub CLI
+  hosts: localhost
+  become: false
+  vars:
+    package_id: "gh"
+    package_version: "2.108.0"
+    package_type: "archive"
+    package_link: "https://github.com/cli/cli/releases/download/v{{ package_version }}/{{ package_name }}"
+    package_bins:
+      - src: "{{ gh_dir }}/bin/gh"
+        lnk: "gh"
+  tasks:
+    # Hashes are from gh_<version>_checksums.txt on the release page.
+    - name: Set Linux x86_64 package variables
+      ansible.builtin.set_fact:
+        gh_dir: "gh_{{ package_version }}_linux_amd64"
+        package_name: "gh_{{ package_version }}_linux_amd64.tar.gz"
+        package_hash: "09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e"
+      when: ansible_facts['system'] == "Linux" and ansible_facts['architecture'] == "x86_64"
+
+    - name: Set Linux aarch64 package variables
+      ansible.builtin.set_fact:
+        gh_dir: "gh_{{ package_version }}_linux_arm64"
+        package_name: "gh_{{ package_version }}_linux_arm64.tar.gz"
+        package_hash: "46bb1b078dc84ce817b6a14dc1eeb3e1d7c7e6c16f61a84b73ed8a2f4466df02"
+      when: ansible_facts['system'] == "Linux" and ansible_facts['architecture'] == "aarch64"
+
+    - name: Set macOS x86_64 package variables
+      ansible.builtin.set_fact:
+        gh_dir: "gh_{{ package_version }}_macOS_amd64"
+        package_name: "gh_{{ package_version }}_macOS_amd64.zip"
+        package_hash: "6cbee34b495083414c5d24539741b1cd0628ac96f8ee1007ca205f1a4a3f50c4"
+      when: ansible_facts['system'] == "Darwin" and ansible_facts['architecture'] == "x86_64"
+
+    - name: Set macOS arm64 package variables
+      ansible.builtin.set_fact:
+        gh_dir: "gh_{{ package_version }}_macOS_arm64"
+        package_name: "gh_{{ package_version }}_macOS_arm64.zip"
+        package_hash: "1d64e18a3b08c9c22109179b4c7e71efee59851afdcf36a67f0dbedbb77dc509"
+      when: ansible_facts['system'] == "Darwin" and ansible_facts['architecture'] == "arm64"
+
+    - name: Fetch Package
+      ansible.builtin.include_tasks: tasks/fetch_package.yml
+
+    - name: Install Package
+      ansible.builtin.include_tasks: tasks/install_package.yml
