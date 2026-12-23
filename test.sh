@@ -1,12 +1,6 @@
 #!/bin/sh
-# Installs the dotfiles into a scratch prefix, checks that the links are right,
-# that every installed config loads cleanly and that every linked command runs,
-# then uninstalls and checks that backups are restored.
-#
-# POSIX sh, so it runs unchanged on Linux and macOS; bash itself is needed only
-# by the configs and commands under test. Functions with a ( ) body run in a
-# subshell, so their variables stay local. Those that call check cannot, since
-# it counts failures in FAILURES.
+# Runs the tests in tests/, each a standalone script, and lists those that fail.
+# Usage: ./test.sh [NAME...]    NAME selects tests/test-NAME.sh; default: all.
 #
 # Environment:
 #   DOTFILES_TEST_REQUIRE  Space-separated programs that must be installed.
@@ -14,293 +8,30 @@
 #                          checks skipped, so CI coverage cannot shrink
 #                          silently when a runner image changes.
 
-# The eval'd checks are single-quoted on purpose: they expand when run.
-# shellcheck disable=SC2016
-
 set -u
+TESTS="$(cd "$(dirname "$0")" && pwd -P)/tests"
+failed=""
 
-ROOT="$(cd "$(dirname "$0")" && pwd -P)"
-# Under /tmp, not the caller's $TMPDIR: macOS's is long, and the tmux and
-# ssh-agent sockets created in the prefix must fit the 104-byte limit.
-TMPDIR=/tmp
-# shellcheck source=tests/lib.sh
-. "${ROOT}/tests/lib.sh"
+for program in ${DOTFILES_TEST_REQUIRE:-}; do
+  command -v "$program" >/dev/null 2>&1 && continue
+  echo "test: FAIL required program ${program} is not installed"
+  failed="${failed} ${program}"
+done
 
-PREFIX="$SCRATCH"
-# Seconds a single check may run before it is killed (a hung command, such as
-# an option parser that loops forever, must fail rather than stall CI).
-CHECK_TIMEOUT=30
-
-has() { command -v "$1" >/dev/null 2>&1; }
-
-# installed PROGRAM: true if PROGRAM exists, otherwise reports a skip.
-installed() {
-  has "$1" && return 0
-  skip "$1 is not installed"
-  return 1
-}
-
-# Runs a command with a fresh, minimal environment whose HOME is the prefix,
-# so the checks see only the installed dotfiles, never the caller's own. tmux
-# gets a private server in the prefix, so the caller's sessions are untouched.
-in_home() {
-  env -i \
-    HOME="$PREFIX" \
-    PATH="$PATH" \
-    USER="${USER:-$(id -un)}" \
-    LOGNAME="${USER:-$(id -un)}" \
-    SHELL="$(command -v bash)" \
-    TERM="dumb" \
-    TMPDIR="${PREFIX}/.tmp" \
-    TMUX_TMPDIR="${PREFIX}/.tmp" \
-    "$@"
-}
-
-# Runs a command, killing it after CHECK_TIMEOUT seconds. (`timeout` is not
-# part of macOS, so this is done by hand.) If COMMAND is a function, dash keeps
-# a shell waiting around the program it runs, so that shell's child is killed too.
-limited() (
-  "$@" &
-  pid=$!
-  ( sleep "$CHECK_TIMEOUT"; pkill -P "$pid"; kill "$pid" ) \
-    >/dev/null 2>&1 &
-  watch=$!
-  wait "$pid"
-  status=$?
-  kill "$watch" >/dev/null 2>&1
-  wait "$watch" 2>/dev/null
-  return "$status"
-)
-
-# silent COMMAND...: succeeds if COMMAND exits 0 and prints nothing at all.
-# Config files must load without a word: output from a shell rc file breaks
-# scp and rsync, and tmux and vim report config errors only as output.
-silent() (
-  out="$(limited "$@" 2>&1 </dev/null)"
-  status=$?
-  [ "$status" -eq 0 ] && [ -z "$out" ] && return 0
-  printf '  exit status %d from: %s\n' "$status" "$*"
-  [ -n "$out" ] && printf '%s\n' "$out" | sed 's/^/  | /'
-  return 1
-)
-
-# runs COMMAND...: succeeds if COMMAND exits 0 without writing to stderr.
-runs() (
-  err="$(limited "$@" 2>&1 >/dev/null </dev/null)"
-  status=$?
-  [ "$status" -eq 0 ] && [ -z "$err" ] && return 0
-  printf '  exit status %d from: %s\n' "$status" "$*"
-  [ -n "$err" ] && printf '%s\n' "$err" | sed 's/^/  | /'
-  return 1
-)
-
-setup() {
-  mkdir -p "${PREFIX}/.tmp"
-  echo "test: Using prefix ${PREFIX}"
-  echo "test: Creating files that must be backed up"
-  echo "existing .bashrc"    >"${PREFIX}/.bashrc"
-  echo "existing .zshrc"     >"${PREFIX}/.zshrc"
-  echo "existing .vimrc"     >"${PREFIX}/.vimrc"
-  echo "existing .gitconfig" >"${PREFIX}/.gitconfig"
-  ln -s "/dev/null" "${PREFIX}/.inputrc"
-  mkdir -p "${PREFIX}/.claude/skills/synced"
-  echo "existing CLAUDE.md"  >"${PREFIX}/.claude/CLAUDE.md"
-}
-
-teardown() {
-  # The bashrc starts an ssh-agent on a socket inside the prefix; stop it.
-  pkill -f "${PREFIX}/" >/dev/null 2>&1
-  rm -rf "$PREFIX"
-}
-
-test_required() {
-  for program in ${DOTFILES_TEST_REQUIRE:-}; do
-    check "required program ${program} is installed" has "$program"
+if [ "$#" -eq 0 ]; then
+  for file in "$TESTS"/test-*.sh; do
+    name="${file##*/test-}"
+    set -- "$@" "${name%.sh}"
   done
-}
+fi
 
-test_install() {
-  echo "test: Executing ${ROOT}/setup.sh ${PREFIX}"
-  check "setup.sh install exits 0" "${ROOT}/setup.sh" "$PREFIX"
+for name in "$@"; do
+  echo "test: === ${name}"
+  "${TESTS}/test-${name}.sh" || failed="${failed} ${name}"
+done
 
-  check "bash links" eval '
-    [ "${ROOT}/bash/common.bash_profile" -ef "${PREFIX}/.bash_profile" ] &&
-    [ "${ROOT}/bash/common.bashrc" -ef "${PREFIX}/.bashrc" ] &&
-    [ "${ROOT}/other/common.inputrc" -ef "${PREFIX}/.inputrc" ] &&
-    [ -s "${PREFIX}/.bashrc.old" ]'
-
-  check "command links" eval '
-    [ "${ROOT}/tools/play.sh" -ef "${PREFIX}/.local/bin/play" ] &&
-    [ "${ROOT}/tools/new-session.sh" -ef "${PREFIX}/.local/bin/new-session" ] &&
-    [ "${ROOT}/tools/devcontainer.sh" -ef "${PREFIX}/.local/bin/devcontainer" ] &&
-    [ "${ROOT}/tools/gpg-encrypt.sh" -ef "${PREFIX}/.local/bin/gpg-encrypt" ] &&
-    [ "${ROOT}/tools/gpg-decrypt.sh" -ef "${PREFIX}/.local/bin/gpg-decrypt" ] &&
-    [ "${ROOT}/tools/gpg-sign.sh" -ef "${PREFIX}/.local/bin/gpg-sign" ]'
-
-  check "agents links" eval '
-    [ "${ROOT}/agents" -ef "${PREFIX}/.agents" ] &&
-    [ "${ROOT}/agents/agents" -ef "${PREFIX}/.pi/agent/agents" ] &&
-    [ "${ROOT}/agents/AGENTS.md" -ef "${PREFIX}/.pi/agent/AGENTS.md" ] &&
-    [ "${ROOT}/agents/AGENTS.md" -ef "${PREFIX}/.claude/CLAUDE.md" ] &&
-    [ -s "${PREFIX}/.claude/CLAUDE.md.old" ]'
-
-  check "claude skills link" eval '
-    [ "${ROOT}/agents/skills" -ef "${PREFIX}/.claude/skills" ] &&
-    [ -d "${PREFIX}/.claude/skills.old/synced" ]'
-
-  if installed git; then
-    check "git links" eval '
-      [ "${ROOT}/git/common.gitconfig" -ef "${PREFIX}/.gitconfig" ] &&
-      [ -s "${PREFIX}/.gitconfig.old" ]'
-  fi
-
-  if installed tmux; then
-    check "tmux links" \
-      [ "${ROOT}/tmux/common.tmux.conf" -ef "${PREFIX}/.tmux.conf" ]
-  fi
-
-  if installed vim; then
-    check "vim links" eval '
-      [ "${ROOT}/vim/common.vimrc" -ef "${PREFIX}/.vimrc" ] &&
-      [ "${ROOT}/vim/common.vim" -ef "${PREFIX}/.vim" ] &&
-      [ -f "${PREFIX}/.vim/autoload/plug.vim" ] &&
-      [ -s "${PREFIX}/.vimrc.old" ]'
-  fi
-
-  if installed nvim; then
-    check "neovim init.vim" [ -f "${PREFIX}/.config/nvim/init.vim" ]
-  fi
-
-  if installed zsh; then
-    check "zsh links" eval '
-      [ "${ROOT}/zsh/common.zshrc" -ef "${PREFIX}/.zshrc" ] &&
-      [ -s "${PREFIX}/.zshrc.old" ]'
-  fi
-
-  if installed gpg; then
-    check "gpg links" eval '
-      [ "${ROOT}/gpg/gpg.conf" -ef "${PREFIX}/.gnupg/gpg.conf" ]'
-  fi
-}
-
-# Every installed config must load without errors or output.
-test_configs() {
-  check "bash login shell loads silently" \
-    silent in_home bash -l -c true
-  check "bash interactive rc loads silently" \
-    silent in_home bash -c '. "${HOME}/.bashrc"'
-
-  if installed zsh; then
-    check "zsh interactive shell loads silently" \
-      silent in_home zsh -i -c true
-  fi
-
-  if installed tmux; then
-    # tmux exits 0 even when the config has errors; it only prints them.
-    check "tmux config loads silently" \
-      silent in_home tmux -L "dotfiles-test-$$" -f /dev/null \
-        new-session -d \; source-file "${PREFIX}/.tmux.conf" \; kill-server
-  fi
-
-  if installed vim; then
-    # In silent Ex mode vim prints nothing; errors show only in its status.
-    # -s skips the vimrc unless it is named with -u.
-    check "vim config loads without errors" \
-      silent in_home vim -N -u "${PREFIX}/.vimrc" -i NONE -es '+qa!'
-  fi
-
-  if installed git; then
-    check "git config parses" \
-      runs in_home git config --global --list
-  fi
-
-  if installed gpg; then
-    check "gpg config parses" \
-      runs in_home env GNUPGHOME="${PREFIX}/.gnupg" gpg --gpgconf-test
-  fi
-}
-
-# Every linked command must start and print its help on this system. They run
-# via their "#!" line, as a user would run them.
-test_commands() {
-  for command in play new-session devcontainer \
-      gpg-encrypt gpg-decrypt gpg-sign; do
-    check "${command} -h runs" \
-      runs in_home "${PREFIX}/.local/bin/${command}" -h
-  done
-
-  if installed jq; then
-    check "devcontainer ls lists every config" devcontainer_lists
-  fi
-  if installed tmux && installed vim; then
-    check "new-session builds a workspace" new_session_builds_workspace
-  fi
-}
-
-# devcontainer ls finds configs in .devcontainer/*/, paths with spaces too.
-devcontainer_lists() (
-  project="${PREFIX}/project"
-  mkdir -p "${project}/.devcontainer/one two" "${project}/.devcontainer/three"
-  echo '{"name": "alpha", "image": "a"}' \
-    >"${project}/.devcontainer/one two/devcontainer.json"
-  echo '{"image": "b"}' >"${project}/.devcontainer/three/devcontainer.json"
-
-  out="$(cd "$project" &&
-    limited in_home "${PREFIX}/.local/bin/devcontainer" ls 2>&1)"
-  expected="alpha
-three"
-  equal "$expected" "$out"
-)
-
-# new-session, run from inside a tmux session, adds a window with editor,
-# agent and shell panes, and the editor keeps running.
-new_session_builds_workspace() (
-  status=0
-  mkdir -p "${PREFIX}/project"
-  in_home tmux new-session -d -s base -x 120 -y 40 || return 1
-  socket="$(in_home tmux display-message -p '#{socket_path}')"
-
-  runs in_home env TMUX="${socket},0,0" \
-    "${PREFIX}/.local/bin/new-session" --ade "${PREFIX}/project" || status=1
-  # Give the editor time to start, or to fail (remain-on-exit keeps the pane).
-  sleep 2
-  panes="$(in_home tmux list-panes -t 'base:{end}' \
-    -F '#{pane_title}:#{?pane_dead,dead,live}' | sort | tr '\n' ' ')"
-  in_home tmux kill-server >/dev/null 2>&1
-
-  [ "$status" -eq 0 ] || return 1
-  equal "agent:live editor:live shell:live " "$panes"
-)
-
-test_uninstall() {
-  echo "test: Executing ${ROOT}/setup.sh -u ${PREFIX}"
-  check "setup.sh uninstall exits 0" "${ROOT}/setup.sh" -u "$PREFIX"
-
-  left=""
-  for link in .bash_profile .bashrc .inputrc .gitconfig .tmux.conf .vimrc \
-      .vim .zshrc .muttrc .gnupg/gpg.conf .agents .pi/agent/agents \
-      .pi/agent/AGENTS.md .claude/CLAUDE.md .claude/skills \
-      .local/bin/play .local/bin/new-session .local/bin/devcontainer \
-      .local/bin/gpg-encrypt .local/bin/gpg-decrypt .local/bin/gpg-sign; do
-    [ -L "${PREFIX}/${link}" ] && left="${left} ${link}"
-  done
-  check "uninstall removes every link${left:+ (left:${left})}" \
-    [ -z "$left" ]
-
-  check "uninstall restores backups" eval '
-    [ -s "${PREFIX}/.bashrc" ] &&
-    [ -s "${PREFIX}/.zshrc" ] &&
-    [ -s "${PREFIX}/.vimrc" ] &&
-    [ -s "${PREFIX}/.gitconfig" ] &&
-    [ -s "${PREFIX}/.claude/CLAUDE.md" ] &&
-    [ -d "${PREFIX}/.claude/skills/synced" ]'
-}
-
-trap teardown EXIT # Replaces the plain removal set by lib.sh.
-setup
-test_required
-test_install
-test_configs
-test_commands
-test_uninstall
-finish
+if [ -n "$failed" ]; then
+  echo "test: FAILED:${failed}"
+  exit 1
+fi
+echo "test: all tests passed"

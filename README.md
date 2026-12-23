@@ -106,16 +106,18 @@ remote add origin git@github.com:me/vault.git
 
 # Testing
 ```bash
-./test.sh                     # Install into a scratch prefix and check every config
-tests/test-cli.sh             # Check options, exit codes and error messages
-tests/test-setup.sh           # Check the arguments setup.sh accepts
-tests/test-gpg.sh             # Check the gpg commands against a fake gpg
-tests/test-play.sh            # Check play against a fake uvx (offline)
-tests/test-bootstrap-uv.sh    # Check the uv bootstrap (offline)
+./test.sh                     # Run every tests/test-*.sh
+./test.sh gpg play            # Run only tests/test-gpg.sh and tests/test-play.sh
+tests/test-gpg.sh             # The same tests also run on their own
 
 # Also download uv for every platform, run this one's, dry-run getpython
 BOOTSTRAP_TEST_NETWORK=1 tests/test-bootstrap-uv.sh
 ```
+
+Each test uses its own scratch directory and depends on no other. To add one,
+create an executable `tests/test-<name>.sh` that sources `tests/lib.sh`;
+`test.sh` finds it by name. Tests for one command go in its own file, checks
+common to all commands in `tests/test-cli.sh`.
 
 `tests/test-bootstrap-uv.sh` fakes `uname`, so any machine checks the release and
 checksum of all four platforms. CI runs everything on Linux (x86_64 and ARM)
