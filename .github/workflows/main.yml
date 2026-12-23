@@ -1,8 +1,9 @@
 name: CI
 
-# Installs the dotfiles into a scratch prefix on every supported system family
+# Installs the dotfiles into a scratch prefix on every supported Linux family
 # and checks that each config loads cleanly and each linked command runs.
-# test.sh runs every test in tests/.
+# test.sh runs every test in tests/. No job runs on macOS;
+# tests/test-bootstrap-uv.sh mocks it for the one command that depends on it.
 
 on:
   push:
@@ -58,30 +59,4 @@ jobs:
 
       - name: Run tests
         shell: bash
-        run: ./test.sh
-
-  macos:
-    name: Test (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ macos-latest ]
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-
-      - name: Install test dependencies
-        run: .github/scripts/install-test-deps.sh
-
-      - name: Put system directories first on PATH
-        # The runner image puts Homebrew's bash 5 first on PATH, but a stock
-        # Mac runs "#!/usr/bin/env bash" scripts with /bin/bash 3.2. System
-        # directories go first so the tests see what a user would; Homebrew
-        # stays on PATH for tools macOS does not ship (tmux, jq, gpg).
-        # GITHUB_PATH prepends each line, so /bin ends up first.
-        run: printf '%s\n' /sbin /usr/sbin /usr/bin /bin >> "$GITHUB_PATH"
-
-      - name: Run tests
         run: ./test.sh

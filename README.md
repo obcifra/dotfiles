@@ -120,9 +120,11 @@ create an executable `tests/test-<name>.sh` that sources `tests/lib.sh`;
 common to all commands in `tests/test-cli.sh`.
 
 `tests/test-bootstrap-uv.sh` fakes `uname`, so any machine checks the release and
-checksum of all four platforms. CI runs everything on Linux (x86_64 and ARM)
-and macOS (ARM). The Intel Mac uv is downloaded, verified and installed there,
-but never run.
+checksum of all four platforms. For macOS it also mocks the system's commands:
+only those a Mac has, without GNU options. CI runs on Linux only (x86_64 and
+ARM): the macOS uv is downloaded, verified and installed there, but never run.
+Run `./test.sh` on a Mac to check the configs and commands with its real shells
+and tools.
 
 # Uninstall
 ```bash
