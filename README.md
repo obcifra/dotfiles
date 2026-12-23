@@ -16,7 +16,8 @@ dotfiles/setup.sh $HOME
 If `uvx` is not yet installed, fetch a pinned, checksummed `uv/uvx` version.
 
 ```bash
-# Bootstrap uv/uvx into ~/.local/bootstrap (Linux and macOS, x86_64 only)
+# Bootstrap uv/uvx into ~/.local/bootstrap (Linux and macOS, x86_64 and ARM)
+# Does nothing if uvx is already installed
 play --bootstrap
 ```
 
@@ -102,6 +103,21 @@ cd $HOME/.password-store
 git init && git config user.email "me@email.domain"
 remote add origin git@github.com:me/vault.git
 ```
+
+# Testing
+```bash
+./test.sh                     # Install into a scratch prefix and check every config
+tests/test-play.sh            # Check play against a fake uvx (offline)
+tests/test-bootstrap-uv.sh    # Check the uv bootstrap (offline)
+
+# Also download uv for every platform, run this one's, dry-run getpython
+BOOTSTRAP_TEST_NETWORK=1 tests/test-bootstrap-uv.sh
+```
+
+`tests/test-bootstrap-uv.sh` fakes `uname`, so any machine checks the release and
+checksum of all four platforms. CI runs everything on Linux (x86_64 and ARM)
+and macOS (ARM). The Intel Mac uv is downloaded, verified and installed there,
+but never run.
 
 # Uninstall
 ```bash

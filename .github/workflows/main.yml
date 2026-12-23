@@ -2,7 +2,7 @@ name: CI
 
 # Installs the dotfiles into a scratch prefix on every supported system family
 # and checks that each config loads cleanly and each linked command runs.
-# See test.sh for what is checked.
+# See test.sh for what is checked. tests/ covers play and its uv bootstrap.
 
 on:
   push:
@@ -23,6 +23,8 @@ env:
   # Programs every job must have. A missing one fails the run instead of its
   # checks being skipped, so coverage cannot shrink when an image changes.
   DOTFILES_TEST_REQUIRE: bash zsh tmux vim git gpg jq ssh-agent
+  # Download the pinned uv releases and run the runner's own one.
+  BOOTSTRAP_TEST_NETWORK: 1
 
 jobs:
   linux:
@@ -30,19 +32,23 @@ jobs:
     # container on the Ubuntu runner. Rocky Linux is binary-compatible with
     # RHEL and, unlike the RHEL UBI images, packages zsh and tmux. RHEL 9 is
     # the oldest release supported (RHEL 8 ships tmux 2.7, for example).
-    name: Test (${{ matrix.image }})
-    runs-on: ubuntu-latest
+    name: Test (${{ matrix.image }}, ${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
     container: ${{ matrix.image }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
+        runner: [ ubuntu-latest ]
         image:
           - debian:12
           - debian:13
           - ubuntu:24.04
           - rockylinux/rockylinux:9
           - rockylinux/rockylinux:10
+        include:
+          - image: ubuntu:24.04
+            runner: ubuntu-24.04-arm
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -53,6 +59,14 @@ jobs:
       - name: Run tests
         shell: bash
         run: ./test.sh
+
+      - name: Test play
+        if: ${{ !cancelled() }}
+        run: tests/test-play.sh
+
+      - name: Test the uv bootstrap
+        if: ${{ !cancelled() }}
+        run: tests/test-bootstrap-uv.sh
 
   macos:
     name: Test (${{ matrix.os }})
@@ -69,9 +83,21 @@ jobs:
       - name: Install test dependencies
         run: bash .github/scripts/install-test-deps.sh
 
-      - name: Run tests
+      - name: Put system directories first on PATH
         # The runner image puts Homebrew's bash 5 first on PATH, but a stock
         # Mac runs "#!/usr/bin/env bash" scripts with /bin/bash 3.2. System
         # directories go first so the tests see what a user would; Homebrew
         # stays on PATH for tools macOS does not ship (tmux, jq, gpg).
-        run: env PATH="/bin:/usr/bin:/usr/sbin:/sbin:${PATH}" /bin/bash ./test.sh
+        # GITHUB_PATH prepends each line, so /bin ends up first.
+        run: printf '%s\n' /sbin /usr/sbin /usr/bin /bin >> "$GITHUB_PATH"
+
+      - name: Run tests
+        run: ./test.sh
+
+      - name: Test play
+        if: ${{ !cancelled() }}
+        run: tests/test-play.sh
+
+      - name: Test the uv bootstrap
+        if: ${{ !cancelled() }}
+        run: tests/test-bootstrap-uv.sh
