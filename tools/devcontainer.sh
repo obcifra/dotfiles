@@ -26,6 +26,12 @@ forwardPorts entries are supported.
 EOF
 }
 
+usage_error() {
+    printf '%s: %s\n' "${PROGRAM_NAME}" "$*" >&2
+    usage >&2
+    exit 2
+}
+
 require_command() {
     command -v "$1" >/dev/null 2>&1 || die "required command not found: $1"
 }
@@ -201,9 +207,7 @@ main() {
                 break
                 ;;
             -?*)
-                printf '%s: unrecognized option: %s\n' "${PROGRAM_NAME}" "$1" >&2
-                usage >&2
-                exit 2
+                usage_error "unrecognized option: $1"
                 ;;
             *)
                 positional+=("$1")
@@ -214,24 +218,21 @@ main() {
     # ${arr[@]+...} avoids "unbound variable" on empty arrays (bash < 4.4, set -u)
     set -- ${positional[@]+"${positional[@]}"}
 
-    (($# >= 1)) || {
-        usage >&2
-        exit 2
-    }
+    (($# >= 1)) || usage_error "expected a command"
     action="$1"
     shift
 
     case "${action}" in
         ls)
-            (($# == 0)) || die "ls does not accept arguments"
+            (($# == 0)) || usage_error "ls does not accept arguments"
             list_containers
             ;;
         up)
-            (($# == 1)) || die "up requires exactly one container name"
+            (($# == 1)) || usage_error "up requires exactly one container name"
             run_container "$1"
             ;;
         *)
-            die "unknown command: ${action}"
+            usage_error "unknown command: ${action}"
             ;;
     esac
 }

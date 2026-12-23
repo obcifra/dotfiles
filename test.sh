@@ -1,9 +1,12 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # Installs the dotfiles into a scratch prefix, checks that the links are right,
 # that every installed config loads cleanly and that every linked command runs,
 # then uninstalls and checks that backups are restored.
 #
-# Must run under bash 3.2 (the macOS default), so no bash 4+ features.
+# POSIX sh, so it runs unchanged on Linux and macOS; bash itself is needed only
+# by the configs and commands under test. Functions with a ( ) body run in a
+# subshell, so their variables stay local. Those that call check cannot, since
+# it counts failures in FAILURES.
 #
 # Environment:
 #   DOTFILES_TEST_REQUIRE  Space-separated programs that must be installed.
@@ -16,7 +19,7 @@
 
 set -u
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
+ROOT="$(cd "$(dirname "$0")" >/dev/null 2>&1 && pwd)"
 PREFIX=""
 FAILURES=0
 # Seconds a single check may run before it is killed (a hung command, such as
@@ -29,7 +32,7 @@ skip () { printf 'test: skip %s\n' "$*"; }
 
 # check DESCRIPTION COMMAND...: records whether COMMAND succeeds.
 check () {
-  local _desc="$1"
+  _desc="$1"
   shift
   if "$@"; then pass "${_desc}"; else fail "${_desc}"; fi
 }
@@ -60,43 +63,42 @@ in_home () {
 }
 
 # Runs a command, killing it after CHECK_TIMEOUT seconds. (`timeout` is not
-# part of macOS, so this is done by hand.)
-limited () {
-  local _pid _watch _status
+# part of macOS, so this is done by hand.) If COMMAND is a function, dash keeps
+# a shell waiting around the program it runs, so that shell's child is killed too.
+limited () (
   "$@" &
   _pid=$!
-  ( sleep "${CHECK_TIMEOUT}"; kill "${_pid}" ) >/dev/null 2>&1 &
+  ( sleep "${CHECK_TIMEOUT}"; pkill -P "${_pid}"; kill "${_pid}" ) \
+    >/dev/null 2>&1 &
   _watch=$!
   wait "${_pid}"
   _status=$?
   kill "${_watch}" >/dev/null 2>&1
   wait "${_watch}" 2>/dev/null
   return "${_status}"
-}
+)
 
 # silent COMMAND...: succeeds if COMMAND exits 0 and prints nothing at all.
 # Config files must load without a word: output from a shell rc file breaks
 # scp and rsync, and tmux and vim report config errors only as output.
-silent () {
-  local _out _status
+silent () (
   _out="$(limited "$@" 2>&1 </dev/null)"
   _status=$?
   [ "${_status}" -eq 0 ] && [ -z "${_out}" ] && return 0
   printf '  exit status %d from: %s\n' "${_status}" "$*"
   [ -n "${_out}" ] && printf '%s\n' "${_out}" | sed 's/^/  | /'
   return 1
-}
+)
 
 # runs COMMAND...: succeeds if COMMAND exits 0 without writing to stderr.
-runs () {
-  local _err _status
+runs () (
   _err="$(limited "$@" 2>&1 >/dev/null </dev/null)"
   _status=$?
   [ "${_status}" -eq 0 ] && [ -z "${_err}" ] && return 0
   printf '  exit status %d from: %s\n' "${_status}" "$*"
   [ -n "${_err}" ] && printf '%s\n' "${_err}" | sed 's/^/  | /'
   return 1
-}
+)
 
 setup () {
   # Under /tmp, not $TMPDIR: macOS's $TMPDIR is long, and the tmux and
@@ -126,7 +128,6 @@ teardown () {
 }
 
 test_required () {
-  local _program
   for _program in ${DOTFILES_TEST_REQUIRE:-}; do
     check "required program ${_program} is installed" has "${_program}"
   done
@@ -234,9 +235,8 @@ test_configs () {
 }
 
 # Every linked command must start and print its help on this system. They run
-# from PATH via their "#!/usr/bin/env bash" line, as a user would run them.
+# via their "#!" line, as a user would run them.
 test_commands () {
-  local _command
   for _command in play new-session devcontainer \
       gpg-encrypt gpg-decrypt gpg-sign; do
     check "${_command} -h runs" \
@@ -252,8 +252,8 @@ test_commands () {
 }
 
 # devcontainer ls finds configs in .devcontainer/*/, paths with spaces too.
-devcontainer_lists () {
-  local _project="${PREFIX}/project" _out _expected
+devcontainer_lists () (
+  _project="${PREFIX}/project"
   mkdir -p "${_project}/.devcontainer/one two" "${_project}/.devcontainer/three"
   echo '{"name": "alpha", "image": "a"}' \
     > "${_project}/.devcontainer/one two/devcontainer.json"
@@ -266,12 +266,12 @@ three"
   [ "${_out}" = "${_expected}" ] && return 0
   printf '  expected:\n%s\n  got:\n%s\n' "${_expected}" "${_out}" | sed 's/^/  | /'
   return 1
-}
+)
 
 # new-session, run from inside a tmux session, adds a window with editor,
 # agent and shell panes, and the editor keeps running.
-new_session_builds_workspace () {
-  local _socket _panes _status=0
+new_session_builds_workspace () (
+  _status=0
   mkdir -p "${PREFIX}/project"
   in_home tmux new-session -d -s base -x 120 -y 40 || return 1
   _socket="$(in_home tmux display-message -p '#{socket_path}')"
@@ -289,13 +289,13 @@ new_session_builds_workspace () {
   printf '  | expected panes: agent:live editor:live shell:live\n'
   printf '  | got panes:      %s\n' "${_panes}"
   return 1
-}
+)
 
 test_uninstall () {
   echo "test: Executing ${ROOT}/setup.sh -u ${PREFIX}"
   check "setup.sh uninstall exits 0" "${ROOT}/setup.sh" -u "${PREFIX}"
 
-  local _link _left=""
+  _left=""
   for _link in .bash_profile .bashrc .inputrc .gitconfig .tmux.conf .vimrc \
       .vim .zshrc .muttrc .gnupg/gpg.conf .agents .pi/agent/agents \
       .pi/agent/AGENTS.md .claude/CLAUDE.md .claude/skills \
@@ -316,6 +316,9 @@ test_uninstall () {
 }
 
 trap teardown EXIT
+# dash skips the EXIT trap when a signal kills it, so exit explicitly.
+trap 'exit 130' INT
+trap 'exit 143' TERM
 setup
 test_required
 test_install

@@ -52,16 +52,15 @@ file that does not exist relative to the current directory is looked up in:
 USAGE
 }
 
-# die STATUS MESSAGE
 die() {
-    printf 'Error: %s\n' "$2" >&2
-    exit "$1"
+    printf '%s: %s\n' "$PROG" "$*" >&2
+    exit 1
 }
 
 usage_error() {
-    [ "$#" -eq 0 ] || printf '%s\n' "$1" >&2
+    printf '%s: %s\n' "$PROG" "$*" >&2
     usage >&2
-    exit 1
+    exit 2
 }
 
 # Prints the uvx to use: the bootstrap copy, else the one on PATH, else the one
@@ -74,7 +73,7 @@ find_uvx() {
     elif [ -x "${HOME}/.local/bin/uvx" ]; then
         printf '%s\n' "${HOME}/.local/bin/uvx"
     else
-        die 3 "uvx not found. Run '${PROG} --bootstrap' first."
+        die "uvx not found; run '${PROG} --bootstrap' first"
     fi
 }
 
@@ -86,7 +85,7 @@ find_playbook() {
     elif [ -f "${PLAYBOOK_DIR}/$1" ]; then
         resolve_path "${PLAYBOOK_DIR}/$1"
     else
-        die 2 "File '$1' not found here or in ${PLAYBOOK_DIR}."
+        die "file '$1' not found here or in ${PLAYBOOK_DIR}"
     fi
 }
 
@@ -116,7 +115,7 @@ main() {
                 -t|--tmp) alt_tmp=1; continue ;;
                 -e|--extra-vars)
                     [ "$remaining" -gt 0 ] ||
-                        usage_error "Error: ${arg} requires a VAR=VAL argument."
+                        usage_error "${arg} requires a VAR=VAL argument"
                     set -- "$@" -e "$1"
                     shift
                     remaining=$((remaining - 1))
@@ -124,7 +123,7 @@ main() {
                     ;;
                 --extra-vars=*) set -- "$@" -e "${arg#*=}"; continue ;;
                 --) options=0; continue ;;
-                -*) usage_error "Unknown option: ${arg}" ;;
+                -*) usage_error "unrecognized option: ${arg}" ;;
             esac
         fi
         playbook="$arg"
@@ -133,12 +132,12 @@ main() {
 
     if [ "$bootstrap" -eq 1 ]; then
         [ "$((playbooks + lint + check))" -eq 0 ] ||
-            die 1 "--bootstrap takes no playbook and no other mode."
+            usage_error "--bootstrap takes no playbook and no other mode"
     elif [ "$playbooks" -ne 1 ]; then
-        usage_error
+        usage_error "expected exactly one playbook"
     fi
     [ "$((lint + check))" -lt 2 ] ||
-        die 1 "--lint and --check are mutually exclusive."
+        usage_error "--lint and --check are mutually exclusive"
 
     if [ "$alt_tmp" -eq 1 ]; then
         TMPDIR="${TMPDIR:-${HOME}/.local/tmp}"

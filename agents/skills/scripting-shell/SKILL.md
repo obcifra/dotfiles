@@ -185,6 +185,7 @@ behavior on all three platforms.
 - Avoid file names that differ only by case (macOS is case-insensitive)
 
 ### Style
+- Indent with 2 spaces, never tabs
 - Provide an intuitive CLI consistent with GNU tools (`-h|--help`, `-v|--version`)
 - Document usage in a `usage()` function that prints via a here-doc
 - Keep logic in small snake_case functions; call `main "$@"` last

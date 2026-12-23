@@ -1,31 +1,48 @@
-#!/usr/bin/env bash
+#!/bin/sh
+# Links the dotfiles into a prefix directory, or removes them with -u.
+# POSIX sh, so it runs unchanged on Linux and macOS. Functions with a ( ) body
+# run in a subshell, so their variables stay local.
 
 set -e
 
-DOTFILES_ROOT="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
+PROG="${0##*/}"
+DOTFILES_ROOT="$( cd "$( dirname "$0" )" >/dev/null 2>&1 && pwd )"
 UNINSTALL=0
 
 # Load common script functions and variables
 # shellcheck disable=SC1091
-source "${DOTFILES_ROOT}/tools/common.sh"
+. "${DOTFILES_ROOT}/tools/common.sh"
 
-show_help() {
-  echo "Usage: setup [options] <prefix>"
-  echo
-  echo "Options:"
-  echo "  -h        Show this help message"
-  echo "  -u        Uninstall instead of install"
-  echo
-  echo "Arguments:"
-  echo "  <prefix>  Required. Path to install/uninstall to/from."
+usage() {
+  cat <<USAGE
+Usage: ${PROG} [-h|--help] [-u|--uninstall] <prefix>
+
+Options:
+  -h, --help       Show this help message
+  -u, --uninstall  Uninstall instead of install
+
+Arguments:
+  <prefix>  Required. Path to install/uninstall to/from.
+USAGE
+}
+
+die() {
+  printf '%s: %s\n' "${PROG}" "$*" >&2
+  exit 1
+}
+
+usage_error() {
+  printf '%s: %s\n' "${PROG}" "$*" >&2
+  usage >&2
+  exit 2
 }
 
 # Creates symlinks to dotfiles in the prefix directory.
 # Backs up any existing file or directory with a ".old" suffix.
-syminstall () {
-  local _source="${1}"
-  local _prefix="${2}"
-  local _target="${3}"
+syminstall () (
+  _source="${1}"
+  _prefix="${2}"
+  _target="${3}"
 
   if [ -L "${_prefix}/${_target}" ]; then
     ln -sfn "${DOTFILES_ROOT}/${_source}" "${_prefix}/${_target}"
@@ -37,14 +54,14 @@ syminstall () {
     ln -s "${DOTFILES_ROOT}/${_source}" "${_prefix}/${_target}"
   fi
   print_success "Create link ${_prefix}/${_target}"
-}
+)
 
 # Removes symlinks to dotfiles in the prefix directory.
 # Restores any backup with a ".old" suffix.
-symremove () {
-  local _source="${1}"
-  local _prefix="${2}"
-  local _target="${3}"
+symremove () (
+  _source="${1}"
+  _prefix="${2}"
+  _target="${3}"
 
   if [ -L "${_prefix}/${_target}" ]; then
     rm "${_prefix}/${_target}"
@@ -56,43 +73,43 @@ symremove () {
     mv "${_prefix}/${_target}.old" "${_prefix}/${_target}"
     print_success "Restore backup of ${_prefix}/${_target}"
   fi
-}
-
-# Convenience function to install dotfiles.
-dotinstall () {
-  local _source="${1}"
-  local _prefix="${2}"
-  local _target=".${_source#*.}"
-
-  syminstall "${_source}" "${_prefix}" "${_target}"
-}
-
-# Convenience function to remove dotfiles.
-dotremove () {
-  local _source="${1}"
-  local _prefix="${2}"
-  local _target=".${_source#*.}"
-
-  symremove "${_source}" "${_prefix}" "${_target}"
-}
-
-# Commands linked into <prefix>/.local/bin as "source:name" pairs.
-BIN_LINKS=(
-  "tools/play.sh:play"
-  "tools/new-session.sh:new-session"
-  "tools/devcontainer.sh:devcontainer"
-  "tools/gpg-encrypt.sh:gpg-encrypt"
-  "tools/gpg-decrypt.sh:gpg-decrypt"
-  "tools/gpg-sign.sh:gpg-sign"
 )
 
-uninstall() {
-  local prefix=$1
-  local link
+# Convenience function to install dotfiles.
+dotinstall () (
+  _source="${1}"
+  _prefix="${2}"
+  _target=".${_source#*.}"
+
+  syminstall "${_source}" "${_prefix}" "${_target}"
+)
+
+# Convenience function to remove dotfiles.
+dotremove () (
+  _source="${1}"
+  _prefix="${2}"
+  _target=".${_source#*.}"
+
+  symremove "${_source}" "${_prefix}" "${_target}"
+)
+
+# Commands linked into <prefix>/.local/bin as whitespace-separated
+# "source:name" pairs.
+BIN_LINKS="
+  tools/play.sh:play
+  tools/new-session.sh:new-session
+  tools/devcontainer.sh:devcontainer
+  tools/gpg-encrypt.sh:gpg-encrypt
+  tools/gpg-decrypt.sh:gpg-decrypt
+  tools/gpg-sign.sh:gpg-sign
+"
+
+uninstall() (
+  prefix="$1"
   print_status "Uninstalling from $prefix..."
 
   # Commands
-  for link in "${BIN_LINKS[@]}"; do
+  for link in ${BIN_LINKS}; do
     symremove "${link%%:*}" "${prefix}/.local/bin" "${link#*:}"
   done
 
@@ -131,16 +148,15 @@ uninstall() {
   symremove "agents/AGENTS.md" "${prefix}/.claude" "CLAUDE.md"
   symremove "agents/skills" "${prefix}/.claude" "skills" # .claude/skills
 
-}
+)
 
-install() {
-  local prefix=$1
-  local link
+install() (
+  prefix="$1"
   print_status "Installing to $prefix..."
 
   # Commands
   mkdir -p "${prefix}/.local/bin"
-  for link in "${BIN_LINKS[@]}"; do
+  for link in ${BIN_LINKS}; do
     syminstall "${link%%:*}" "${prefix}/.local/bin" "${link#*:}"
   done
 
@@ -175,9 +191,10 @@ install() {
   if command_exists nvim; then
     mkdir -p "${prefix}/.config/nvim"
     {
-      echo "set runtimepath^=${prefix}/.vim runtimepath+=${prefix}/.vim/after"
-      echo "let &packpath = &runtimepath"
-      echo "source ${prefix}/.vimrc"
+      printf 'set runtimepath^=%s/.vim runtimepath+=%s/.vim/after\n' \
+        "${prefix}" "${prefix}"
+      printf 'let &packpath = &runtimepath\n'
+      printf 'source %s/.vimrc\n' "${prefix}"
     } > "${prefix}/.config/nvim/init.vim"
     print_success "Create file ${prefix}/.config/nvim/init.vim"
   else
@@ -217,45 +234,31 @@ install() {
   syminstall "agents/AGENTS.md" "${prefix}/.pi/agent" "AGENTS.md"
   syminstall "agents/AGENTS.md" "${prefix}/.claude" "CLAUDE.md"
   syminstall "agents/skills" "${prefix}/.claude" "skills" # .claude/skills
-}
+)
 
-# Parse options
-while getopts ":hu" opt; do
-  case $opt in
-    h)
-      show_help
-      exit 0
-      ;;
-    u)
-      UNINSTALL=1
-      ;;
-    \?)
-      print_error "Invalid option: -$OPTARG" >&2
-      show_help
-      exit 1
-      ;;
-  esac
+# Parse arguments. Options may appear before or after the prefix.
+PREFIX=""
+prefixes=0
+options=1
+for arg in "$@"; do
+  if [ "${options}" -eq 1 ]; then
+    case "${arg}" in
+      -h|--help) usage; exit 0 ;;
+      -u|--uninstall) UNINSTALL=1; continue ;;
+      --) options=0; continue ;;
+      -?*) usage_error "unrecognized option: ${arg}" ;;
+    esac
+  fi
+  PREFIX="${arg}"
+  prefixes=$((prefixes + 1))
 done
 
-# Shift positional arguments
-shift $((OPTIND -1))
-
-# Ensure <prefix> is provided
-if [ -z "$1" ]; then
-  print_error "<prefix> argument is required." >&2
-  show_help
-  exit 1
-fi
-
-# Check if the prefix is a valid path
-if [ ! -d "$1" ]; then
-  print_error "'$1' is not a valid directory path." >&2
-  exit 1
-fi
+[ "${prefixes}" -eq 1 ] || usage_error "expected exactly one <prefix>"
+[ -d "${PREFIX}" ] || die "not a directory: ${PREFIX}"
 
 # Run install or uninstall
-if [ "$UNINSTALL" -eq 1 ]; then
-  uninstall "$1"
+if [ "${UNINSTALL}" -eq 1 ]; then
+  uninstall "${PREFIX}"
 else
-  install "$1"
+  install "${PREFIX}"
 fi

@@ -88,14 +88,14 @@ check "--tmp sets TMPDIR" equal "tmp=${FAKE_HOME}/.local/tmp" \
 check "--tmp creates the directory" [ -d "${FAKE_HOME}/.local/tmp" ]
 
 exits "--help" 0 "Usage: play" --help
-exits "no arguments" 1 "Usage: play"
-exits "two playbooks" 1 "Usage: play" a.yml b.yml
-exits "unknown option" 1 "Unknown option: --nope" --nope
-exits "--extra-vars without a value" 1 "requires a VAR=VAL" "$BOOK" -e
-exits "--lint with --check" 1 "mutually exclusive" -l -c "$BOOK"
-exits "--bootstrap with a playbook" 1 "takes no playbook" -b "$BOOK"
-exits "--bootstrap with --check" 1 "takes no playbook" -b -c
-exits "missing playbook" 2 "File 'nope.yml' not found" nope.yml
+exits "no arguments" 2 "Usage: play"
+exits "two playbooks" 2 "Usage: play" a.yml b.yml
+exits "unknown option" 2 "play: unrecognized option: --nope" --nope
+exits "--extra-vars without a value" 2 "requires a VAR=VAL" "$BOOK" -e
+exits "--lint with --check" 2 "mutually exclusive" -l -c "$BOOK"
+exits "--bootstrap with a playbook" 2 "takes no playbook" -b "$BOOK"
+exits "--bootstrap with --check" 2 "takes no playbook" -b -c
+exits "missing playbook" 1 "play: file 'nope.yml' not found" nope.yml
 
 # --bootstrap reaches the bootstrap script (which rejects this platform).
 make_command "${SCRATCH}/bin/uname" <<'UNAME'
@@ -119,6 +119,6 @@ mv "${SCRATCH}/bin/uvx" "${FAKE_HOME}/.local/bin/uvx"
 passes "finds uvx in ~/.local/bin when it is not on PATH" "${RUN}
 [${PLAYBOOKS}/${BOOK}]" "$BOOK"
 rm "${FAKE_HOME}/.local/bin/uvx"
-exits "no uvx" 3 "--bootstrap' first" "$BOOK"
+exits "no uvx" 1 "--bootstrap' first" "$BOOK"
 
 finish

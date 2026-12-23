@@ -1,10 +1,9 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # Installs the programs test.sh and tests/ exercise, using the system's package manager.
 # Used by CI; also handy to prepare a container for a local run:
 #   docker run --rm -v "$PWD:/src" -w /src rockylinux/rockylinux:9 \
-#     sh -c 'bash .github/scripts/install-test-deps.sh && ./test.sh'
-# (Rocky images ship bash; on Debian use: apt-get update && apt-get install -y bash first.)
-set -euo pipefail
+#     sh -c '.github/scripts/install-test-deps.sh && ./test.sh'
+set -eu
 
 if command -v apt-get >/dev/null 2>&1; then
   export DEBIAN_FRONTEND=noninteractive

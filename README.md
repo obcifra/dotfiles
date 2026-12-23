@@ -107,6 +107,7 @@ remote add origin git@github.com:me/vault.git
 # Testing
 ```bash
 ./test.sh                     # Install into a scratch prefix and check every config
+tests/test-cli.sh             # Check options, exit codes and error messages
 tests/test-play.sh            # Check play against a fake uvx (offline)
 tests/test-bootstrap-uv.sh    # Check the uv bootstrap (offline)
 

@@ -2,7 +2,8 @@ name: CI
 
 # Installs the dotfiles into a scratch prefix on every supported system family
 # and checks that each config loads cleanly and each linked command runs.
-# See test.sh for what is checked. tests/ covers play and its uv bootstrap.
+# See test.sh for what is checked. tests/ covers command-line
+# handling, play and its uv bootstrap.
 
 on:
   push:
@@ -54,11 +55,15 @@ jobs:
         uses: actions/checkout@v5
 
       - name: Install test dependencies
-        run: bash .github/scripts/install-test-deps.sh
+        run: .github/scripts/install-test-deps.sh
 
       - name: Run tests
         shell: bash
         run: ./test.sh
+
+      - name: Test command lines
+        if: ${{ !cancelled() }}
+        run: tests/test-cli.sh
 
       - name: Test play
         if: ${{ !cancelled() }}
@@ -81,7 +86,7 @@ jobs:
         uses: actions/checkout@v5
 
       - name: Install test dependencies
-        run: bash .github/scripts/install-test-deps.sh
+        run: .github/scripts/install-test-deps.sh
 
       - name: Put system directories first on PATH
         # The runner image puts Homebrew's bash 5 first on PATH, but a stock
@@ -93,6 +98,10 @@ jobs:
 
       - name: Run tests
         run: ./test.sh
+
+      - name: Test command lines
+        if: ${{ !cancelled() }}
+        run: tests/test-cli.sh
 
       - name: Test play
         if: ${{ !cancelled() }}
