@@ -3,7 +3,7 @@ name: CI
 # Installs the dotfiles into a scratch prefix on every supported system family
 # and checks that each config loads cleanly and each linked command runs.
 # See test.sh for what is checked. tests/ covers command-line
-# handling, play and its uv bootstrap.
+# handling, setup.sh, the gpg commands, play and its uv bootstrap.
 
 on:
   push:
@@ -65,6 +65,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: tests/test-cli.sh
 
+      - name: Test setup arguments
+        if: ${{ !cancelled() }}
+        run: tests/test-setup.sh
+
+      - name: Test gpg commands
+        if: ${{ !cancelled() }}
+        run: tests/test-gpg.sh
+
       - name: Test play
         if: ${{ !cancelled() }}
         run: tests/test-play.sh
@@ -102,6 +110,14 @@ jobs:
       - name: Test command lines
         if: ${{ !cancelled() }}
         run: tests/test-cli.sh
+
+      - name: Test setup arguments
+        if: ${{ !cancelled() }}
+        run: tests/test-setup.sh
+
+      - name: Test gpg commands
+        if: ${{ !cancelled() }}
+        run: tests/test-gpg.sh
 
       - name: Test play
         if: ${{ !cancelled() }}

@@ -2,7 +2,7 @@
 # greet - print a greeting.
 set -eu
 
-PROG=${0##*/}
+PROG="${0##*/}"
 VERSION=1.0.0
 
 usage() {
@@ -17,9 +17,22 @@ Print a greeting for NAME.
 USAGE
 }
 
-die() { printf '%s: %s\n' "$PROG" "$*" >&2; exit 1; }
-usage_error() { printf '%s: %s\n' "$PROG" "$*" >&2; printf "Try '%s --help'.\n" "$PROG" >&2; exit 2; }
-need() { for c; do command -v "$c" >/dev/null 2>&1 || die "missing required command: $c"; done; }
+die() {
+  printf '%s: %s\n' "$PROG" "$*" >&2
+  exit 1
+}
+
+usage_error() {
+  printf '%s: %s\n' "$PROG" "$*" >&2
+  usage >&2
+  exit 2
+}
+
+need() {
+  for c in "$@"; do
+    command -v "$c" >/dev/null 2>&1 || die "missing required command: $c"
+  done
+}
 
 main() {
   output=- quiet=0

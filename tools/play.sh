@@ -11,13 +11,13 @@ BOOTSTRAP_DIR="${HOME}/.local/bootstrap"
 # readlink -f exists on every supported macOS. The body is a subshell, so its
 # variables and directory changes stay local.
 resolve_path() (
-    path="$1"
-    while [ -L "$path" ]; do
-        cd -P -- "$(dirname -- "$path")"
-        path="$(readlink -- "${path##*/}")"
-    done
+  path="$1"
+  while [ -L "$path" ]; do
     cd -P -- "$(dirname -- "$path")"
-    printf '%s/%s\n' "$(pwd -P)" "${path##*/}"
+    path="$(readlink -- "${path##*/}")"
+  done
+  cd -P -- "$(dirname -- "$path")"
+  printf '%s/%s\n' "$(pwd -P)" "${path##*/}"
 )
 
 # Resolve symlinks (e.g. ~/.local/bin/play) to find bootstrap-uv.sh next to
@@ -28,7 +28,7 @@ TOOLS_DIR="${SCRIPT_PATH%/*}"
 PLAYBOOK_DIR="${TOOLS_DIR%/*}/playbook"
 
 usage() {
-    cat <<USAGE
+  cat <<USAGE
 Usage: ${PROG} [-c|--check] [-t|--tmp] [-e|--extra-vars VAR=VAL] <playbook-file.yml>
        ${PROG} -l|--lint <playbook-file.yml | all>
        ${PROG} -b|--bootstrap
@@ -53,113 +53,113 @@ USAGE
 }
 
 die() {
-    printf '%s: %s\n' "$PROG" "$*" >&2
-    exit 1
+  printf '%s: %s\n' "$PROG" "$*" >&2
+  exit 1
 }
 
 usage_error() {
-    printf '%s: %s\n' "$PROG" "$*" >&2
-    usage >&2
-    exit 2
+  printf '%s: %s\n' "$PROG" "$*" >&2
+  usage >&2
+  exit 2
 }
 
 # Prints the uvx to use: the bootstrap copy, else the one on PATH, else the one
 # playbook-getpython.yml installs, in case ~/.local/bin is not on PATH yet.
 find_uvx() {
-    if [ -x "${BOOTSTRAP_DIR}/uvx" ]; then
-        printf '%s\n' "${BOOTSTRAP_DIR}/uvx"
-    elif command -v uvx; then
-        return
-    elif [ -x "${HOME}/.local/bin/uvx" ]; then
-        printf '%s\n' "${HOME}/.local/bin/uvx"
-    else
-        die "uvx not found; run '${PROG} --bootstrap' first"
-    fi
+  if [ -x "${BOOTSTRAP_DIR}/uvx" ]; then
+    printf '%s\n' "${BOOTSTRAP_DIR}/uvx"
+  elif command -v uvx; then
+    return
+  elif [ -x "${HOME}/.local/bin/uvx" ]; then
+    printf '%s\n' "${HOME}/.local/bin/uvx"
+  else
+    die "uvx not found; run '${PROG} --bootstrap' first"
+  fi
 }
 
 # Prints the absolute path of playbook $1. Falls back to playbook/ so that
 # `play playbook-getgolang.yml` works from anywhere.
 find_playbook() {
-    if [ -f "$1" ]; then
-        resolve_path "$1"
-    elif [ -f "${PLAYBOOK_DIR}/$1" ]; then
-        resolve_path "${PLAYBOOK_DIR}/$1"
-    else
-        die "file '$1' not found here or in ${PLAYBOOK_DIR}"
-    fi
+  if [ -f "$1" ]; then
+    resolve_path "$1"
+  elif [ -f "${PLAYBOOK_DIR}/$1" ]; then
+    resolve_path "${PLAYBOOK_DIR}/$1"
+  else
+    die "file '$1' not found here or in ${PLAYBOOK_DIR}"
+  fi
 }
 
 lint_all() {
-    cd -- "$PLAYBOOK_DIR"
-    exec "$uvx" ansible-lint playbook-*.yml tasks/*.yml
+  cd -- "$PLAYBOOK_DIR"
+  exec "$uvx" ansible-lint playbook-*.yml tasks/*.yml
 }
 
 main() {
-    bootstrap=0 check=0 lint=0 alt_tmp=0
-    playbook="" playbooks=0 options=1
+  bootstrap=0 check=0 lint=0 alt_tmp=0
+  playbook="" playbooks=0 options=1
 
-    # Options may appear before or after the playbook. Each original argument
-    # is shifted off the front; -e options are appended to the back. After
-    # `remaining` arguments, "$@" holds only the -e options.
-    remaining=$#
-    while [ "$remaining" -gt 0 ]; do
-        arg="$1"
-        shift
-        remaining=$((remaining - 1))
-        if [ "$options" -eq 1 ]; then
-            case "$arg" in
-                -h|--help) usage; exit 0 ;;
-                -b|--bootstrap) bootstrap=1; continue ;;
-                -c|--check) check=1; continue ;;
-                -l|--lint) lint=1; continue ;;
-                -t|--tmp) alt_tmp=1; continue ;;
-                -e|--extra-vars)
-                    [ "$remaining" -gt 0 ] ||
-                        usage_error "${arg} requires a VAR=VAL argument"
-                    set -- "$@" -e "$1"
-                    shift
-                    remaining=$((remaining - 1))
-                    continue
-                    ;;
-                --extra-vars=*) set -- "$@" -e "${arg#*=}"; continue ;;
-                --) options=0; continue ;;
-                -*) usage_error "unrecognized option: ${arg}" ;;
-            esac
-        fi
-        playbook="$arg"
-        playbooks=$((playbooks + 1))
-    done
-
-    if [ "$bootstrap" -eq 1 ]; then
-        [ "$((playbooks + lint + check))" -eq 0 ] ||
-            usage_error "--bootstrap takes no playbook and no other mode"
-    elif [ "$playbooks" -ne 1 ]; then
-        usage_error "expected exactly one playbook"
+  # Options may appear before or after the playbook. Each original argument
+  # is shifted off the front; -e options are appended to the back. After
+  # `remaining` arguments, "$@" holds only the -e options.
+  remaining=$#
+  while [ "$remaining" -gt 0 ]; do
+    arg="$1"
+    shift
+    remaining=$((remaining - 1))
+    if [ "$options" -eq 1 ]; then
+      case "$arg" in
+        -h|--help) usage; exit 0 ;;
+        -b|--bootstrap) bootstrap=1; continue ;;
+        -c|--check) check=1; continue ;;
+        -l|--lint) lint=1; continue ;;
+        -t|--tmp) alt_tmp=1; continue ;;
+        -e|--extra-vars)
+          [ "$remaining" -gt 0 ] ||
+            usage_error "${arg} requires a VAR=VAL argument"
+          set -- "$@" -e "$1"
+          shift
+          remaining=$((remaining - 1))
+          continue
+          ;;
+        --extra-vars=*) set -- "$@" -e "${arg#*=}"; continue ;;
+        --) options=0; continue ;;
+        -*) usage_error "unrecognized option: ${arg}" ;;
+      esac
     fi
-    [ "$((lint + check))" -lt 2 ] ||
-        usage_error "--lint and --check are mutually exclusive"
+    playbook="$arg"
+    playbooks=$((playbooks + 1))
+  done
 
-    if [ "$alt_tmp" -eq 1 ]; then
-        TMPDIR="${TMPDIR:-${HOME}/.local/tmp}"
-        mkdir -p -- "$TMPDIR"
-        export TMPDIR
-    fi
+  if [ "$bootstrap" -eq 1 ]; then
+    [ "$((playbooks + lint + check))" -eq 0 ] ||
+      usage_error "--bootstrap takes no playbook and no other mode"
+  elif [ "$playbooks" -ne 1 ]; then
+    usage_error "expected exactly one playbook"
+  fi
+  [ "$((lint + check))" -lt 2 ] ||
+    usage_error "--lint and --check are mutually exclusive"
 
-    [ "$bootstrap" -eq 0 ] || exec "${TOOLS_DIR}/bootstrap-uv.sh"
+  if [ "$alt_tmp" -eq 1 ]; then
+    TMPDIR="${TMPDIR:-${HOME}/.local/tmp}"
+    mkdir -p -- "$TMPDIR"
+    export TMPDIR
+  fi
 
-    uvx="$(find_uvx)"
-    if [ "$lint" -eq 1 ] && [ "$playbook" = "all" ]; then
-        lint_all
-    fi
+  [ "$bootstrap" -eq 0 ] || exec "${TOOLS_DIR}/bootstrap-uv.sh"
 
-    # Run from playbook/ so ansible.cfg and .ansible-lint apply regardless of
-    # the caller's working directory.
-    playbook="$(find_playbook "$playbook")"
-    cd -- "$PLAYBOOK_DIR"
-    [ "$lint" -eq 0 ] || exec "$uvx" ansible-lint "$playbook"
+  uvx="$(find_uvx)"
+  if [ "$lint" -eq 1 ] && [ "$playbook" = "all" ]; then
+    lint_all
+  fi
 
-    [ "$check" -eq 0 ] || set -- --check "$@"
-    exec "$uvx" --from ansible-core ansible-playbook "$@" "$playbook"
+  # Run from playbook/ so ansible.cfg and .ansible-lint apply regardless of
+  # the caller's working directory.
+  playbook="$(find_playbook "$playbook")"
+  cd -- "$PLAYBOOK_DIR"
+  [ "$lint" -eq 0 ] || exec "$uvx" ansible-lint "$playbook"
+
+  [ "$check" -eq 0 ] || set -- --check "$@"
+  exec "$uvx" --from ansible-core ansible-playbook "$@" "$playbook"
 }
 
 main "$@"

@@ -2,16 +2,18 @@
 # Write an ASCII-armored detached signature for FILE to ./FILE.<epoch>.sig.
 set -eu
 
+PROG="${0##*/}"
+
 usage() {
-  cat <<EOF2
-Usage: ${0##*/} FILE
+  cat <<USAGE
+Usage: ${PROG} FILE
 
 Write a detached, ASCII-armored signature for FILE to ./FILE.<epoch>.sig.
-EOF2
+USAGE
 }
 
 usage_error() {
-  printf '%s: %s\n' "${0##*/}" "$*" >&2
+  printf '%s: %s\n' "$PROG" "$*" >&2
   usage >&2
   exit 2
 }
@@ -26,5 +28,5 @@ if [ "$#" -ne 1 ] || [ -z "$1" ]; then
 fi
 
 output="${PWD}/${1##*/}.$(date +%s).sig"
-gpg --detach-sig --armor --output "${output}" -- "$1"
-printf '%s => %s\n' "$1" "${output}"
+gpg --detach-sig --armor --output "$output" -- "$1"
+printf '%s => %s\n' "$1" "$output"

@@ -19,28 +19,22 @@
 
 set -u
 
-ROOT="$(cd "$(dirname "$0")" >/dev/null 2>&1 && pwd)"
-PREFIX=""
-FAILURES=0
+ROOT="$(cd "$(dirname "$0")" && pwd -P)"
+# Under /tmp, not the caller's $TMPDIR: macOS's is long, and the tmux and
+# ssh-agent sockets created in the prefix must fit the 104-byte limit.
+TMPDIR=/tmp
+# shellcheck source=tests/lib.sh
+. "${ROOT}/tests/lib.sh"
+
+PREFIX="$SCRATCH"
 # Seconds a single check may run before it is killed (a hung command, such as
 # an option parser that loops forever, must fail rather than stall CI).
 CHECK_TIMEOUT=30
 
-pass () { printf 'test: ok   %s\n' "$*"; }
-fail () { printf 'test: FAIL %s\n' "$*"; FAILURES=$((FAILURES + 1)); }
-skip () { printf 'test: skip %s\n' "$*"; }
-
-# check DESCRIPTION COMMAND...: records whether COMMAND succeeds.
-check () {
-  _desc="$1"
-  shift
-  if "$@"; then pass "${_desc}"; else fail "${_desc}"; fi
-}
-
-has () { command -v "$1" >/dev/null 2>&1; }
+has() { command -v "$1" >/dev/null 2>&1; }
 
 # installed PROGRAM: true if PROGRAM exists, otherwise reports a skip.
-installed () {
+installed() {
   has "$1" && return 0
   skip "$1 is not installed"
   return 1
@@ -49,10 +43,10 @@ installed () {
 # Runs a command with a fresh, minimal environment whose HOME is the prefix,
 # so the checks see only the installed dotfiles, never the caller's own. tmux
 # gets a private server in the prefix, so the caller's sessions are untouched.
-in_home () {
+in_home() {
   env -i \
-    HOME="${PREFIX}" \
-    PATH="${PATH}" \
+    HOME="$PREFIX" \
+    PATH="$PATH" \
     USER="${USER:-$(id -un)}" \
     LOGNAME="${USER:-$(id -un)}" \
     SHELL="$(command -v bash)" \
@@ -65,77 +59,69 @@ in_home () {
 # Runs a command, killing it after CHECK_TIMEOUT seconds. (`timeout` is not
 # part of macOS, so this is done by hand.) If COMMAND is a function, dash keeps
 # a shell waiting around the program it runs, so that shell's child is killed too.
-limited () (
+limited() (
   "$@" &
-  _pid=$!
-  ( sleep "${CHECK_TIMEOUT}"; pkill -P "${_pid}"; kill "${_pid}" ) \
+  pid=$!
+  ( sleep "$CHECK_TIMEOUT"; pkill -P "$pid"; kill "$pid" ) \
     >/dev/null 2>&1 &
-  _watch=$!
-  wait "${_pid}"
-  _status=$?
-  kill "${_watch}" >/dev/null 2>&1
-  wait "${_watch}" 2>/dev/null
-  return "${_status}"
+  watch=$!
+  wait "$pid"
+  status=$?
+  kill "$watch" >/dev/null 2>&1
+  wait "$watch" 2>/dev/null
+  return "$status"
 )
 
 # silent COMMAND...: succeeds if COMMAND exits 0 and prints nothing at all.
 # Config files must load without a word: output from a shell rc file breaks
 # scp and rsync, and tmux and vim report config errors only as output.
-silent () (
-  _out="$(limited "$@" 2>&1 </dev/null)"
-  _status=$?
-  [ "${_status}" -eq 0 ] && [ -z "${_out}" ] && return 0
-  printf '  exit status %d from: %s\n' "${_status}" "$*"
-  [ -n "${_out}" ] && printf '%s\n' "${_out}" | sed 's/^/  | /'
+silent() (
+  out="$(limited "$@" 2>&1 </dev/null)"
+  status=$?
+  [ "$status" -eq 0 ] && [ -z "$out" ] && return 0
+  printf '  exit status %d from: %s\n' "$status" "$*"
+  [ -n "$out" ] && printf '%s\n' "$out" | sed 's/^/  | /'
   return 1
 )
 
 # runs COMMAND...: succeeds if COMMAND exits 0 without writing to stderr.
-runs () (
-  _err="$(limited "$@" 2>&1 >/dev/null </dev/null)"
-  _status=$?
-  [ "${_status}" -eq 0 ] && [ -z "${_err}" ] && return 0
-  printf '  exit status %d from: %s\n' "${_status}" "$*"
-  [ -n "${_err}" ] && printf '%s\n' "${_err}" | sed 's/^/  | /'
+runs() (
+  err="$(limited "$@" 2>&1 >/dev/null </dev/null)"
+  status=$?
+  [ "$status" -eq 0 ] && [ -z "$err" ] && return 0
+  printf '  exit status %d from: %s\n' "$status" "$*"
+  [ -n "$err" ] && printf '%s\n' "$err" | sed 's/^/  | /'
   return 1
 )
 
-setup () {
-  # Under /tmp, not $TMPDIR: macOS's $TMPDIR is long, and the tmux and
-  # ssh-agent sockets created in the prefix must fit the 104-byte limit.
-  PREFIX="$(mktemp -d /tmp/test_dotfiles.XXXXXX)"
-  # Resolve symlinks (macOS: /var -> /private/var) so -ef and paths compare.
-  PREFIX="$(cd "${PREFIX}" && pwd -P)"
+setup() {
   mkdir -p "${PREFIX}/.tmp"
   echo "test: Using prefix ${PREFIX}"
   echo "test: Creating files that must be backed up"
-  echo "existing .bashrc"    > "${PREFIX}/.bashrc"
-  echo "existing .zshrc"     > "${PREFIX}/.zshrc"
-  echo "existing .vimrc"     > "${PREFIX}/.vimrc"
-  echo "existing .gitconfig" > "${PREFIX}/.gitconfig"
+  echo "existing .bashrc"    >"${PREFIX}/.bashrc"
+  echo "existing .zshrc"     >"${PREFIX}/.zshrc"
+  echo "existing .vimrc"     >"${PREFIX}/.vimrc"
+  echo "existing .gitconfig" >"${PREFIX}/.gitconfig"
   ln -s "/dev/null" "${PREFIX}/.inputrc"
   mkdir -p "${PREFIX}/.claude/skills/synced"
-  echo "existing CLAUDE.md"  > "${PREFIX}/.claude/CLAUDE.md"
+  echo "existing CLAUDE.md"  >"${PREFIX}/.claude/CLAUDE.md"
 }
 
-teardown () {
-  if [ -n "${PREFIX}" ] && [ -d "${PREFIX}" ]; then
-    # The bashrc starts an ssh-agent on a socket inside the prefix; stop it.
-    pkill -f "${PREFIX}/" >/dev/null 2>&1 || true
-    echo "test: Removing ${PREFIX}"
-    rm -rf "${PREFIX}"
-  fi
+teardown() {
+  # The bashrc starts an ssh-agent on a socket inside the prefix; stop it.
+  pkill -f "${PREFIX}/" >/dev/null 2>&1
+  rm -rf "$PREFIX"
 }
 
-test_required () {
-  for _program in ${DOTFILES_TEST_REQUIRE:-}; do
-    check "required program ${_program} is installed" has "${_program}"
+test_required() {
+  for program in ${DOTFILES_TEST_REQUIRE:-}; do
+    check "required program ${program} is installed" has "$program"
   done
 }
 
-test_install () {
+test_install() {
   echo "test: Executing ${ROOT}/setup.sh ${PREFIX}"
-  check "setup.sh install exits 0" "${ROOT}/setup.sh" "${PREFIX}"
+  check "setup.sh install exits 0" "${ROOT}/setup.sh" "$PREFIX"
 
   check "bash links" eval '
     [ "${ROOT}/bash/common.bash_profile" -ef "${PREFIX}/.bash_profile" ] &&
@@ -198,7 +184,7 @@ test_install () {
 }
 
 # Every installed config must load without errors or output.
-test_configs () {
+test_configs() {
   check "bash login shell loads silently" \
     silent in_home bash -l -c true
   check "bash interactive rc loads silently" \
@@ -236,11 +222,11 @@ test_configs () {
 
 # Every linked command must start and print its help on this system. They run
 # via their "#!" line, as a user would run them.
-test_commands () {
-  for _command in play new-session devcontainer \
+test_commands() {
+  for command in play new-session devcontainer \
       gpg-encrypt gpg-decrypt gpg-sign; do
-    check "${_command} -h runs" \
-      runs in_home "${PREFIX}/.local/bin/${_command}" -h
+    check "${command} -h runs" \
+      runs in_home "${PREFIX}/.local/bin/${command}" -h
   done
 
   if installed jq; then
@@ -252,59 +238,54 @@ test_commands () {
 }
 
 # devcontainer ls finds configs in .devcontainer/*/, paths with spaces too.
-devcontainer_lists () (
-  _project="${PREFIX}/project"
-  mkdir -p "${_project}/.devcontainer/one two" "${_project}/.devcontainer/three"
+devcontainer_lists() (
+  project="${PREFIX}/project"
+  mkdir -p "${project}/.devcontainer/one two" "${project}/.devcontainer/three"
   echo '{"name": "alpha", "image": "a"}' \
-    > "${_project}/.devcontainer/one two/devcontainer.json"
-  echo '{"image": "b"}' > "${_project}/.devcontainer/three/devcontainer.json"
+    >"${project}/.devcontainer/one two/devcontainer.json"
+  echo '{"image": "b"}' >"${project}/.devcontainer/three/devcontainer.json"
 
-  _out="$(cd "${_project}" &&
+  out="$(cd "$project" &&
     limited in_home "${PREFIX}/.local/bin/devcontainer" ls 2>&1)"
-  _expected="alpha
+  expected="alpha
 three"
-  [ "${_out}" = "${_expected}" ] && return 0
-  printf '  expected:\n%s\n  got:\n%s\n' "${_expected}" "${_out}" | sed 's/^/  | /'
-  return 1
+  equal "$expected" "$out"
 )
 
 # new-session, run from inside a tmux session, adds a window with editor,
 # agent and shell panes, and the editor keeps running.
-new_session_builds_workspace () (
-  _status=0
+new_session_builds_workspace() (
+  status=0
   mkdir -p "${PREFIX}/project"
   in_home tmux new-session -d -s base -x 120 -y 40 || return 1
-  _socket="$(in_home tmux display-message -p '#{socket_path}')"
+  socket="$(in_home tmux display-message -p '#{socket_path}')"
 
-  runs in_home env TMUX="${_socket},0,0" \
-    "${PREFIX}/.local/bin/new-session" --ade "${PREFIX}/project" || _status=1
+  runs in_home env TMUX="${socket},0,0" \
+    "${PREFIX}/.local/bin/new-session" --ade "${PREFIX}/project" || status=1
   # Give the editor time to start, or to fail (remain-on-exit keeps the pane).
   sleep 2
-  _panes="$(in_home tmux list-panes -t 'base:{end}' \
+  panes="$(in_home tmux list-panes -t 'base:{end}' \
     -F '#{pane_title}:#{?pane_dead,dead,live}' | sort | tr '\n' ' ')"
   in_home tmux kill-server >/dev/null 2>&1
 
-  [ "${_status}" -eq 0 ] || return 1
-  [ "${_panes}" = "agent:live editor:live shell:live " ] && return 0
-  printf '  | expected panes: agent:live editor:live shell:live\n'
-  printf '  | got panes:      %s\n' "${_panes}"
-  return 1
+  [ "$status" -eq 0 ] || return 1
+  equal "agent:live editor:live shell:live " "$panes"
 )
 
-test_uninstall () {
+test_uninstall() {
   echo "test: Executing ${ROOT}/setup.sh -u ${PREFIX}"
-  check "setup.sh uninstall exits 0" "${ROOT}/setup.sh" -u "${PREFIX}"
+  check "setup.sh uninstall exits 0" "${ROOT}/setup.sh" -u "$PREFIX"
 
-  _left=""
-  for _link in .bash_profile .bashrc .inputrc .gitconfig .tmux.conf .vimrc \
+  left=""
+  for link in .bash_profile .bashrc .inputrc .gitconfig .tmux.conf .vimrc \
       .vim .zshrc .muttrc .gnupg/gpg.conf .agents .pi/agent/agents \
       .pi/agent/AGENTS.md .claude/CLAUDE.md .claude/skills \
       .local/bin/play .local/bin/new-session .local/bin/devcontainer \
       .local/bin/gpg-encrypt .local/bin/gpg-decrypt .local/bin/gpg-sign; do
-    [ -L "${PREFIX}/${_link}" ] && _left="${_left} ${_link}"
+    [ -L "${PREFIX}/${link}" ] && left="${left} ${link}"
   done
-  check "uninstall removes every link${_left:+ (left:${_left})}" \
-    [ -z "${_left}" ]
+  check "uninstall removes every link${left:+ (left:${left})}" \
+    [ -z "$left" ]
 
   check "uninstall restores backups" eval '
     [ -s "${PREFIX}/.bashrc" ] &&
@@ -315,19 +296,11 @@ test_uninstall () {
     [ -d "${PREFIX}/.claude/skills/synced" ]'
 }
 
-trap teardown EXIT
-# dash skips the EXIT trap when a signal kills it, so exit explicitly.
-trap 'exit 130' INT
-trap 'exit 143' TERM
+trap teardown EXIT # Replaces the plain removal set by lib.sh.
 setup
 test_required
 test_install
 test_configs
 test_commands
 test_uninstall
-
-if [ "${FAILURES}" -ne 0 ]; then
-  echo "test: ${FAILURES} check(s) failed"
-  exit 1
-fi
-echo "test: all checks passed"
+finish

@@ -26,30 +26,27 @@ UVX
 
 # Runs play from WORK through a symlink, as an installed command would be.
 play() {
-    (cd "$WORK" && env -u TMPDIR HOME="$FAKE_HOME" "${SCRATCH}/play" "$@" 2>&1)
+  (cd "$WORK" && env -u TMPDIR HOME="$FAKE_HOME" "${SCRATCH}/play" "$@" 2>&1)
 }
 
 # passes DESCRIPTION EXPECTED-ARGS PLAY-ARGS...: checks the arguments that
 # reach uvx, and that it runs in playbook/.
 passes() {
-    desc="$1"
-    expected="cwd=${PLAYBOOKS}
+  desc="$1"
+  expected="cwd=${PLAYBOOKS}
 $2"
-    shift 2
-    check "$desc" equal "$expected" "$(play "$@" | grep -v '^tmp=')"
+  shift 2
+  check "$desc" equal "$expected" "$(play "$@" | grep -v '^tmp=')"
 }
 
 # exits DESCRIPTION STATUS MESSAGE PLAY-ARGS...: checks status and output.
 exits() {
-    name="$1" expected="$2" message="$3"
-    shift 3
-    out="$(play "$@")"
-    status=$?
-    check "${name}: exits ${expected}" equal "$expected" "$status"
-    case "$out" in
-        *"$message"*) check "${name}: message" true ;;
-        *) check "${name}: message" equal "$message" "$out" ;;
-    esac
+  name="$1" expected="$2" message="$3"
+  shift 3
+  out="$(play "$@")"
+  status=$?
+  check "${name}: exits ${expected}" equal "$expected" "$status"
+  check "${name}: message" contains "$out" "$message"
 }
 
 RUN="[--from]
@@ -80,11 +77,11 @@ passes "lints one playbook" "[ansible-lint]
 
 lints_all() { play -l all | grep -xF "$1" >/dev/null; }
 for file in "[ansible-lint]" "[${BOOK}]" "[tasks/fetch_package.yml]"; do
-    check "lint all includes ${file}" lints_all "$file"
+  check "lint all includes ${file}" lints_all "$file"
 done
 
 check "--tmp sets TMPDIR" equal "tmp=${FAKE_HOME}/.local/tmp" \
-    "$(play -t "$BOOK" | grep '^tmp=')"
+  "$(play -t "$BOOK" | grep '^tmp=')"
 check "--tmp creates the directory" [ -d "${FAKE_HOME}/.local/tmp" ]
 
 exits "--help" 0 "Usage: play" --help

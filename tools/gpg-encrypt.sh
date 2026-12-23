@@ -2,18 +2,19 @@
 # Encrypt FILE to ./FILE.<epoch>.enc (ASCII-armored) for the default recipient.
 set -eu
 
-readonly RECIPIENT="${GPG_RECIPIENT:-0x12813A70E33FDA8A}"
+PROG="${0##*/}"
+RECIPIENT="${GPG_RECIPIENT:-0x12813A70E33FDA8A}"
 
 usage() {
-  cat <<EOF2
-Usage: ${0##*/} FILE
+  cat <<USAGE
+Usage: ${PROG} FILE
 
 Encrypt FILE to ./FILE.<epoch>.enc for \$GPG_RECIPIENT (default ${RECIPIENT}).
-EOF2
+USAGE
 }
 
 usage_error() {
-  printf '%s: %s\n' "${0##*/}" "$*" >&2
+  printf '%s: %s\n' "$PROG" "$*" >&2
   usage >&2
   exit 2
 }
@@ -28,5 +29,5 @@ if [ "$#" -ne 1 ] || [ -z "$1" ]; then
 fi
 
 output="${PWD}/${1##*/}.$(date +%s).enc"
-gpg --encrypt --armor --output "${output}" --recipient "${RECIPIENT}" -- "$1"
-printf '%s => %s\n' "$1" "${output}"
+gpg --encrypt --armor --output "$output" --recipient "$RECIPIENT" -- "$1"
+printf '%s => %s\n' "$1" "$output"
