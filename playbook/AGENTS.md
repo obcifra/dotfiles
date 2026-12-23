@@ -16,7 +16,10 @@ edited playbooks.
   `-c` is a dry run (`--check`) and must succeed on every playbook.
 - Other `play` flags: `-e VAR=VAL` (extra vars, repeatable), `-t` (use
   `~/.local/tmp` as `TMPDIR`), `-b` (bootstrap a pinned uv/uvx into
-  `~/.local/bootstrap` when uvx is missing). See `play -h`.
+  `~/.local/bootstrap` when uvx is missing, via `../tools/bootstrap-uv.sh`).
+  See `play -h`.
+- Bump uv in `playbook-getpython.yml` and `../tools/bootstrap-uv.sh` together;
+  `../tests/test-bootstrap-uv.sh` checks that they match.
 - Lint with `play -l <file>` or `play -l all` before finishing. It must pass
   (profile `production`, see `.ansible-lint`).
 - `archive/` holds retired playbooks; do not edit or copy from them.

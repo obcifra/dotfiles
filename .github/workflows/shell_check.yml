@@ -18,6 +18,7 @@ jobs:
       uses: ludeeus/action-shellcheck@master
       env:
         # (-e SC1071) ShellCheck only supports sh/bash/dash/ksh scripts
-        SHELLCHECK_OPTS: -e SC1071
+        # (-x) Follow sourced files, such as tests/lib.sh
+        SHELLCHECK_OPTS: -x -e SC1071
       with:
         ignore_paths: other

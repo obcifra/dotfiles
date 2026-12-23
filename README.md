@@ -16,7 +16,8 @@ dotfiles/setup.sh $HOME
 If `uvx` is not yet installed, fetch a pinned, checksummed `uv/uvx` version.
 
 ```bash
-# Bootstrap uv/uvx into ~/.local/bootstrap (Linux and macOS, x86_64 only)
+# Bootstrap uv/uvx into ~/.local/bootstrap (Linux and macOS, x86_64 and ARM)
+# Does nothing if uvx is already installed
 play --bootstrap
 ```
 
@@ -102,6 +103,28 @@ cd $HOME/.password-store
 git init && git config user.email "me@email.domain"
 remote add origin git@github.com:me/vault.git
 ```
+
+# Testing
+```bash
+./test.sh                     # Run every tests/test-*.sh
+./test.sh gpg play            # Run only tests/test-gpg.sh and tests/test-play.sh
+tests/test-gpg.sh             # The same tests also run on their own
+
+# Also download uv for every platform, run this one's, dry-run getpython
+BOOTSTRAP_TEST_NETWORK=1 tests/test-bootstrap-uv.sh
+```
+
+Each test uses its own scratch directory and depends on no other. To add one,
+create an executable `tests/test-<name>.sh` that sources `tests/lib.sh`;
+`test.sh` finds it by name. Tests for one command go in its own file, checks
+common to all commands in `tests/test-cli.sh`.
+
+`tests/test-bootstrap-uv.sh` fakes `uname`, so any machine checks the release and
+checksum of all four platforms. For macOS it also mocks the system's commands:
+only those a Mac has, without GNU options. CI runs on Linux only (x86_64 and
+ARM): the macOS uv is downloaded, verified and installed there, but never run.
+Run `./test.sh` on a Mac to check the configs and commands with its real shells
+and tools.
 
 # Uninstall
 ```bash
