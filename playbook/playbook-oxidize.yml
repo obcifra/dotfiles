@@ -1,50 +1,98 @@
 ---
+- name: Fetch and install cargo-binstall
+  hosts: localhost
+  become: false
+  vars:
+    package_id: "cargo-binstall"
+    package_version: "1.31.0"
+    package_type: "archive"
+    package_link: "https://github.com/cargo-bins/cargo-binstall/releases/download/v{{ package_version }}/{{ package_name }}"
+    package_bins:
+      - src: "cargo-binstall"
+        lnk: "cargo-binstall"
+  tasks:
+    - name: Set Linux x86_64 package variables
+      ansible.builtin.set_fact:
+        package_name: "cargo-binstall-x86_64-unknown-linux-musl.tgz"
+        package_hash: "de50c507b1af1c336d4d2f509af572a432a635d5555168d9990648a537ad4e1a"
+      when: ansible_facts['system'] == "Linux" and ansible_facts['architecture'] == "x86_64"
+
+    - name: Set Linux aarch64 package variables
+      ansible.builtin.set_fact:
+        package_name: "cargo-binstall-aarch64-unknown-linux-musl.tgz"
+        package_hash: "73c7779ddadec62e9186622613e2ac6c3afa5501b7dfbbefe06c095e053a54b9"
+      when: ansible_facts['system'] == "Linux" and ansible_facts['architecture'] == "aarch64"
+
+    - name: Set macOS x86_64 package variables
+      ansible.builtin.set_fact:
+        package_name: "cargo-binstall-x86_64-apple-darwin.zip"
+        package_hash: "77012bc83ef535d485dc505f1f944aedd08773377fb1ff228c3a5658aae5154c"
+      when: ansible_facts['system'] == "Darwin" and ansible_facts['architecture'] == "x86_64"
+
+    - name: Set macOS arm64 package variables
+      ansible.builtin.set_fact:
+        package_name: "cargo-binstall-aarch64-apple-darwin.zip"
+        package_hash: "9dad838c85cd01419f0d8ad91c79a420f3e3d64ddaddd9fbed4187086540e6ea"
+      when: ansible_facts['system'] == "Darwin" and ansible_facts['architecture'] == "arm64"
+
+    - name: Fetch Package
+      ansible.builtin.include_tasks: tasks/fetch_package.yml
+
+    - name: Install Package
+      ansible.builtin.include_tasks: tasks/install_package.yml
+
 - name: Oxidize
   hosts: localhost
   become: false
   environment:
     TMPDIR: "{{ lookup('ansible.builtin.env', 'TMPDIR', default='/tmp') }}"
+    PATH: "{{ oxidize_path }}"
   vars:
+    oxidize_path: "{{ ansible_facts['env']['HOME'] }}/.local/bin:{{ ansible_facts['env']['HOME'] }}/.cargo/bin:{{ ansible_facts['env']['PATH'] }}"
     tools:
-      - name: mdbook
-        version: 0.5.4
-        exe: mdbook
+      - name: "mdbook"
+        version: "0.5.4"
+        exe: "mdbook"
 
-      - name: mdbook-mermaid
-        version: 0.17.1
-        exe: mdbook-mermaid
+      - name: "mdbook-mermaid"
+        version: "0.17.1"
+        exe: "mdbook-mermaid"
 
-      - name: eza # ls
-        version: 0.23.4
-        exe: eza
+      - name: "eza" # ls
+        version: "0.23.4"
+        exe: "eza"
 
-      - name: fd-find # find
-        version: 10.5.0
-        exe: fd
+      - name: "fd-find" # find
+        version: "10.5.0"
+        exe: "fd"
 
-      - name: ripgrep # grep
-        version: 15.2.0
-        exe: rg
+      - name: "ripgrep" # grep
+        version: "15.2.0"
+        exe: "rg"
 
-      - name: bat # cat
-        version: 0.26.1
-        exe: bat
+      - name: "bat" # cat
+        version: "0.26.1"
+        exe: "bat"
 
-      - name: grex # regexgen
-        version: 1.4.6
-        exe: grex
+      - name: "grex" # regexgen
+        version: "1.4.6"
+        exe: "grex"
 
-      - name: tokei # cloc
-        version: 15.0.0
-        exe: tokei
+      - name: "tokei" # cloc
+        version: "15.0.0"
+        exe: "tokei"
 
-      - name: du-dust # du
-        version: 1.2.6
-        exe: dust
+      - name: "du-dust" # du
+        version: "1.2.6"
+        exe: "dust"
 
-      - name: eva # bc
-        version: 0.3.1
-        exe: eva
+      - name: "eva" # bc
+        version: "0.3.1"
+        exe: "eva"
+
+      - name: "cargo-deny"
+        version: "0.22.3"
+        exe: "cargo-deny"
   tasks:
     - name: Display temporary directory
       ansible.builtin.debug:
@@ -55,14 +103,17 @@
       register: version_output
       failed_when: false
       changed_when: false
+      check_mode: false
       no_log: true
       loop: "{{ tools }}"
+      loop_control:
+        label: "{{ item.name }}"
 
     - name: Fetch versions of installed tools
       ansible.builtin.set_fact:
         updated_tools: "{{ updated_tools | default([]) + [item.0 | combine({'installed_version': installed})] }}"
       vars:
-        installed: "{{ item.1.stdout | regex_search('[0-9]+\\.[0-9]+\\.[0-9]+') }}"
+        installed: "{{ item.1.stdout | default('') | regex_search('[0-9]+\\.[0-9]+\\.[0-9]+') | default('') }}"
       with_together:
         - "{{ tools }}"
         - "{{ version_output.results }}"
@@ -70,10 +121,10 @@
         label: "{{ item.0.name }}"
 
     - name: Install tools, as required
-      ansible.builtin.shell: >
-        cargo install {{ item.name }} --version {{ item.version }}
-      args:
-        executable: /bin/bash
+      ansible.builtin.command: >-
+        cargo binstall --no-confirm --version {{ item.version }} {{ item.name }}
       when: item.version != item.installed_version
       changed_when: item.version != item.installed_version
       loop: "{{ updated_tools }}"
+      loop_control:
+        label: "{{ item.name }}"
