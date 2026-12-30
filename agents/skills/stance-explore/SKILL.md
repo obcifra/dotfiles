@@ -80,6 +80,26 @@ Ask only for the clarification needed to proceed.
 
 - **Present a Topic Map** - Present a running list of decisions and topics discussed.
   Allow the user to move between topics, prune topics from the list, or add new topics.
+  The topic map should be an organized, hierarchical list under continuous revision.
+  The topic map should deliniate between explored and unexplored topics.
+
+  ```text
+  User Authentication Topic Map (Example)
+  ---------------------------------------
+  1. Front-end Interface
+     - [X] Login Form Validation
+     - [X] Social OAuth Buttons
+     - [ ] Web Technologies
+  2. Back-end Security
+     - [ ] Password Hashing
+     - [ ] Rate Limiting
+  3. Session Lifecycle
+     - [ ] Token Issuance
+     - [X] Token Rotation
+  4. Account Recovery
+     - [X] Password Reset Email
+     - [ ] Two-Factor Authentication
+  ```
 
 ### Planning a Feature - Analysis/Discovery
 
