@@ -166,98 +166,28 @@ User confirmation covers capturing or updating a feature, and nothing else.
 When you have captured the current feature, STOP and END Explore Mode.
 The user may resume Explore Mode at any time.
 
-#### Synthesis/Capture - Organizing Features
+#### Synthesis/Capture - Capturing an Epic
 
-Features are captured in a `features/` folder - one folder per feature.
-If a `features/` folder does not yet exist, ask permission to create it.
-Each captured feature has one `feature.md` and an optional `sketch.md`.
+Features are captured as agile epics in:
 
-**Example Source Tree**
-```
-source-tree/
-  ...
-  - features/
-    - support-unified-auth/
-      - feature.md
-      - sketch.md
-    - add-admin-panel/
-      - feature.md
-      - sketch.md
+```text
+features/<kebab-case-feature-name>/feature.md
 ```
 
-#### Synthesis/Capture - Referencing Other Features
+Use the `specify-epic` skill for the capture process, feature/PRD template,
+scope and acceptance-criteria guidance, and rules for related specifications.
 
-Other features may exist under `features/`.
-Consider also any adjacent `specs/` or `openspec/` content.
-Associated `design.md`, `proposal.md`, or `tasks.md` offer useful context.
-If the user mentions another feature, or you detect that one is relevant:
+#### Synthesis/Capture - Capturing Architecture
 
-- **Reference other features naturally in conversation**
-  - "The spec mentions using Redis, but we just realized SQLite ..."
-  - "The spec scopes this to premium users, but we're now thinking ..."
+The epic is not the vehicle for significant architectural decisions.
+Capture the solution sketch, constraints, risks, and ADRs separately in:
 
-- **DO NOT modify or edit other feature specifications**
-   - Capture any recommendations that may affect existing features
-   - Summarize next actions after capturing (e.g., revisit feature-XYZ)
-
-- **The user decides how to reconcile other feature specifications**
-   Point out the discrepancy and and move on.
-   Don't pressure.
-   Don't auto-capture.
-
-#### Synthesis/Capture - Capturing Features as Epics
-
-Features are captured as agile epics.
-
-#### Synthesis/Capture - Capturing Architectural Decisions
-
-The `feature.md` document is not the best vehicle for architectural decisions.
-Rather than produce a long list of Internal FAQs about architectural choices,
-present a sketch of the solution and its constraints in `sketch.md`.
-
-`sketch.md` should capture architecturally-significant decisions and risks.
-
-**Architectural Sketch Template**
-```markdown
-# [Feature] - Architectural Sketch
-
-## Context & Goal
-- **Problem:** [1–2 sentences on what problem this solves and for whom.]
-- **Goal:** [1–2 sentences on the desired outcome and primary success metric.]
-- **Out of Scope:** [Explicitly list what this solution does *not* handle to prevent scope creep.]
-
-## High-Level Architecture
-[Embed a clean ASCII diagram here - showing core components and relationships]
-
-### Core Components
-- **[Component A]:** [One-line responsibility]
-- **[Component B]:** [One-line responsibility]
-- **[External Dependency]:** [How it is used and any SLAs of note.]
-
-### Data & Flows
-- **Primary Data Flow:** [Step-by-step bulleted walkthrough of the happy path.]
-- **Persistence:** [New tables, collections, cache keys, or retention policies.]
-- **API Contracts:** [Link to external specs, or list key endpoints.]
-
-## Architectural Drivers
-[Enumerate quality attributes ("-ilities") that drive the architectural solution.]
-
-## Technical Constraints
-[Enumerate any technical constraints that narrow the architectural solution.]
-
-## Key Architectural Decisions (ADRs)
-[Record key architectural decisions with sufficient context on options considered.]
-
-### [Design Decision]
-- **Problem**: [Describe the context of the problem or design tension.]
-- **Decision Drivers**:[Describe the architectural drivers in balance.]
-- **Options**: [Enumerate options considered.]
-- **Decision**: [Identify selected option with short justification.]
-- **Analysis**: [Briefly weigh pros and cons of each option considered.]
-
-## Impacts and Risks
-[What are the downstream impacts of this solution or approach?]
+```text
+features/<kebab-case-feature-name>/sketch.md
 ```
+
+Use the `specify-arch` skill for the architectural-sketch and ADR template,
+including ASCII diagrams, option analysis, consequences, and decision status.
 
 ---
 
